@@ -48,7 +48,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "DIESEL", "paint": Color(0.6, 0.36, 0.18), "base_rpm": 81.0, "plate": "8", "mech": "viking",
+		"name": "DIESEL", "paint": Color(0.6, 0.36, 0.18), "base_rpm": 81.0, "plate": "8", "mech": "viking", "character": "warrior", "char_height": 1.85,
 		"frame": Color(0.5, 0.4, 0.3), "accent": Color(0.85, 0.5, 0.15), "jacket": Color(0.45, 0.28, 0.16),
 		"pants": Color(0.2, 0.22, 0.3), "hair": Color(0.15, 0.12, 0.1), "hair_style": "buzz", "tag": Color(1.0, 0.65, 0.3),
 		"lines": {

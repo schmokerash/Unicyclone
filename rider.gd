@@ -367,6 +367,8 @@ func setup(cfg: Dictionary) -> void:
 		_part(hand, m_dark, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
 
 	if cfg.has("character"):
+		if cfg.has("char_height"):
+			char_height = float(cfg["char_height"])
 		_build_hero(str(cfg["character"]))
 
 	# --- Spray + sparks ------------------------------------------------------
@@ -954,8 +956,6 @@ func _build_hero(char_name: String) -> void:
 	var k := char_height / CHAR_MODEL_HEIGHT
 	hero.scale = Vector3.ONE * k
 	hero.rotation = Vector3(0, PI, 0)
-	# rig hips (thigh heads) are at model y -0.05, z 0.03
-	hero.position = Vector3(0, HIP_Y + 0.05 * k, seat_z + 0.03 * k)
 	lean_root.add_child(hero)
 	_toonify(hero, 0.012)
 	for i in skel.get_bone_count():
@@ -969,6 +969,9 @@ func _build_hero(char_name: String) -> void:
 			p += skel.get_bone_rest(j).origin
 			j = skel.get_bone_parent(j)
 		_rest[nm] = p
+	# Sit the hip joints (midpoint of the thigh heads) on the seat.
+	var hip_model: Vector3 = (_rest.get("thigh_n", Vector3.ZERO) + _rest.get("thigh_p", Vector3.ZERO)) * 0.5
+	hero.position = Vector3(0, HIP_Y, seat_z) - Basis(Vector3.UP, PI) * (hip_model * k)
 	# hide the primitive body
 	torso_root.visible = false
 	for n in [thigh_l, thigh_r, shin_l, shin_r, shoe_l, shoe_r]:
