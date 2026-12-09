@@ -23,6 +23,13 @@ var CRANK_LEN := 0.14
 var HIP_Y := 1.12
 var PEDAL_X := 0.17
 var mech_model := false
+var mech_kind := "art"
+
+# Code-built mech from the concept sheet
+const ART_R := 0.5          # wheel radius (m)
+const ART_W := 0.46           # tyre width (m)
+const ART_SEAT_Y := 1.07
+const ART_SEAT_Z := 0.24
 var seat_z := 0.02
 var bars := Vector3(0.17, 1.06, -0.08)
 
@@ -98,7 +105,18 @@ func setup(cfg: Dictionary) -> void:
 
 	lean_root = Node3D.new()
 	add_child(lean_root)
-	mech_model = bool(cfg.get("mech_model", true)) and ResourceLoader.exists("res://chassis.glb") and ResourceLoader.exists("res://wheel.glb")
+	mech_kind = str(cfg.get("mech", "art"))
+	if mech_kind == "glb" and not (ResourceLoader.exists("res://chassis.glb") and ResourceLoader.exists("res://wheel.glb")):
+		mech_kind = "art"
+	mech_model = mech_kind == "glb"
+	if mech_kind == "art":
+		WHEEL_R = ART_R
+		CRANK_LEN = 0.09
+		PEDAL_X = ART_W * 0.5 + 0.15
+		HIP_Y = ART_SEAT_Y + 0.05
+		seat_z = ART_SEAT_Z
+		bars = Vector3(0.3, 1.27, -0.1)
+		exhaust_pos = Vector3(0.13, 1.38, 0.98)
 	if mech_model:
 		var cs := CHASSIS_SCALE
 		WHEEL_R = CHASSIS_WHEEL_R * cs
@@ -119,7 +137,9 @@ func setup(cfg: Dictionary) -> void:
 	crank_pivot.position = hub_pos
 	lean_root.add_child(crank_pivot)
 
-	if mech_model:
+	if mech_kind == "art":
+		_build_art_mech(cfg)
+	elif mech_model:
 		_build_mech_model()
 	else:
 		# --- Wheel ---------------------------------------------------------
@@ -417,6 +437,353 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 		bubble_time -= delta
 		if bubble_time <= 0.0:
 			bubble.visible = false
+
+
+# ================================================================ concept-art mech (code built)
+
+func _paint_mat(paint: Color, rust_amount := 0.42, metal := 0.15, rough := 0.55, outline := 0.012) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://mech_paint.gdshader")
+	m.set_shader_parameter("paint", paint)
+	m.set_shader_parameter("rust_amount", rust_amount)
+	m.set_shader_parameter("metal", metal)
+	m.set_shader_parameter("rough", rough)
+	if outline > 0.0:
+		var o := ShaderMaterial.new()
+		o.shader = load("res://outline.gdshader")
+		o.set_shader_parameter("thickness", outline)
+		m.next_pass = o
+	return m
+
+
+func _tex_mat(path: String, alpha := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.roughness = 0.5
+	if alpha:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## Cylinder between two points.
+func _tube(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material, r_top := -1.0) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.bottom_radius = r
+	cm.top_radius = r if r_top < 0.0 else r_top
+	cm.height = a.distance_to(b)
+	cm.radial_segments = 10
+	cm.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.material_override = mat
+	var y := (b - a).normalized()
+	var x := Vector3.RIGHT if absf(y.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+	var z := x.cross(y).normalized()
+	x = y.cross(z).normalized()
+	mi.transform = Transform3D(Basis(x, y, z), (a + b) * 0.5)
+	parent.add_child(mi)
+	return mi
+
+
+## Flat disc in the YZ plane facing +X (or -X), UV-mapped as a circle.
+func _disc(radius: float, facing: float, segs := 28) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var a0 := TAU * float(i) / segs
+		var a1 := TAU * float(i + 1) / segs
+		var pts := [Vector3.ZERO, Vector3(0, sin(a0), cos(a0)) * radius, Vector3(0, sin(a1), cos(a1)) * radius]
+		if facing < 0.0:
+			pts = [pts[0], pts[2], pts[1]]
+		for p: Vector3 in pts:
+			st.set_normal(Vector3(facing, 0, 0))
+			st.set_uv(Vector2(0.5 - p.z / radius * 0.5 * facing, 0.5 - p.y / radius * 0.5))
+			st.add_vertex(p)
+	return st.commit()
+
+
+## Lathe a tyre profile [(x, r)...] around the X axis.
+func _lathe(profile: Array, segs: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := profile.size()
+	for i in segs:
+		var a0 := TAU * float(i) / segs
+		var a1 := TAU * float(i + 1) / segs
+		for k in n - 1:
+			var p0: Vector2 = profile[k]
+			var p1: Vector2 = profile[k + 1]
+			var v00 := Vector3(p0.x, sin(a0) * p0.y, cos(a0) * p0.y)
+			var v01 := Vector3(p0.x, sin(a1) * p0.y, cos(a1) * p0.y)
+			var v10 := Vector3(p1.x, sin(a0) * p1.y, cos(a0) * p1.y)
+			var v11 := Vector3(p1.x, sin(a1) * p1.y, cos(a1) * p1.y)
+			for v: Vector3 in [v00, v10, v01, v01, v10, v11]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+## Curved armour shell around the wheel: outer skin from angle a0..a1 (0 = straight ahead,
+## PI/2 = top) plus side plates down to r_in. Width spans x0..x1.
+func _shell(x0: float, x1: float, r_in: float, r_out: float, a0: float, a1: float, segs: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var t0 := a0 + (a1 - a0) * float(i) / segs
+		var t1 := a0 + (a1 - a0) * float(i + 1) / segs
+		var d0 := Vector3(0, sin(t0), -cos(t0))
+		var d1 := Vector3(0, sin(t1), -cos(t1))
+		# outer skin
+		for q: Array in [[Vector3(x0, 0, 0) + d0 * r_out, d0], [Vector3(x1, 0, 0) + d0 * r_out, d0], [Vector3(x0, 0, 0) + d1 * r_out, d1],
+				[Vector3(x0, 0, 0) + d1 * r_out, d1], [Vector3(x1, 0, 0) + d0 * r_out, d0], [Vector3(x1, 0, 0) + d1 * r_out, d1]]:
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+		# side plates
+		for side: float in [x0, x1]:
+			var nrm := Vector3(signf(side), 0, 0)
+			for v: Vector3 in [d0 * r_in, d0 * r_out, d1 * r_in, d1 * r_in, d0 * r_out, d1 * r_out]:
+				st.set_normal(nrm)
+				st.add_vertex(Vector3(side, v.y, v.z))
+	return st.commit()
+
+
+func _build_art_mech(cfg: Dictionary) -> void:
+	var R := ART_R
+	var W := ART_W
+	var hub := Vector3(0, R, 0)
+	var paint: Color = cfg.get("paint", Color(0.42, 0.45, 0.27))
+	var m_paint := _paint_mat(paint, 0.4, 0.15, 0.55, 0.012)
+	var m_shell := _paint_mat(paint, 0.4, 0.15, 0.55, 0.0)      # open shells: no ink hull
+	var m_shell_brass := _paint_mat(Color(0.78, 0.6, 0.27), 0.22, 0.6, 0.3, 0.0)
+	var m_brass := _paint_mat(Color(0.78, 0.6, 0.27), 0.22, 0.6, 0.3, 0.008)
+	var m_steel := _paint_mat(Color(0.64, 0.62, 0.58), 0.3, 0.55, 0.35, 0.008)
+	var m_dark := _paint_mat(Color(0.18, 0.17, 0.16), 0.2, 0.3, 0.5, 0.0)
+	var m_rubber := toon_material(Color(0.13, 0.12, 0.12), true)
+	m_rubber.roughness = 0.85
+	var m_lug := toon_material(Color(0.19, 0.18, 0.17), false)
+	var m_leather := _paint_mat(Color(0.55, 0.27, 0.15), 0.12, 0.0, 0.7, 0.01)
+
+	# --- Wheel (rotates) ------------------------------------------------------
+	var tyre := MeshInstance3D.new()
+	var hw := W * 0.5
+	tyre.mesh = _lathe([Vector2(-hw, R * 0.7), Vector2(-hw, R * 0.84), Vector2(-hw + 0.03, R * 0.89),
+		Vector2(hw - 0.03, R * 0.89), Vector2(hw, R * 0.84), Vector2(hw, R * 0.7)], 40)
+	tyre.material_override = m_rubber
+	wheel_pivot.add_child(tyre)
+	# chunky block tread
+	var lug_x: Array = []
+	var lug_c: Array = []
+	var count := 16
+	for i in count:
+		for row in 3:
+			var th := TAU * (float(i) + (0.5 if row == 1 else 0.0)) / count
+			var phi := PI / 2 - th
+			var x := (row - 1) * 0.13
+			var r := R * 0.89 + 0.028
+			lug_x.append(Transform3D(Basis(Vector3.RIGHT, phi) * Basis.from_scale(Vector3(0.115, 0.06, 0.12)), Vector3(x, sin(th) * r, cos(th) * r)))
+			lug_c.append(Color.WHITE)
+		for side: float in [-1.0, 1.0]:
+			var th2 := TAU * (float(i) + 0.25 + (0.5 if side > 0.0 else 0.0)) / count
+			var r2 := R * 0.84
+			lug_x.append(Transform3D(Basis(Vector3.RIGHT, PI / 2 - th2) * Basis.from_scale(Vector3(0.06, 0.11, 0.1)), Vector3(side * (hw + 0.005), sin(th2) * r2, cos(th2) * r2)))
+			lug_c.append(Color.WHITE)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = lug_x.size()
+	for i in lug_x.size():
+		mm.set_instance_transform(i, lug_x[i])
+	var lugs := MultiMeshInstance3D.new()
+	lugs.multimesh = mm
+	lugs.material_override = m_lug
+	wheel_pivot.add_child(lugs)
+	# brass rim rings + crown hub caps from the concept sheet
+	var hub_mat := _tex_mat("res://hub.png", true)
+	hub_mat.metallic = 0.5
+	var rim := TorusMesh.new()
+	rim.inner_radius = R * 0.66
+	rim.outer_radius = R * 0.74
+	rim.rings = 32
+	rim.ring_segments = 6
+	for side: float in [-1.0, 1.0]:
+		var cap := MeshInstance3D.new()
+		cap.mesh = _disc(R * 0.7, side)
+		cap.material_override = hub_mat
+		cap.position = Vector3(side * (hw - 0.02), 0, 0)
+		wheel_pivot.add_child(cap)
+		var ring := MeshInstance3D.new()
+		ring.mesh = rim
+		ring.material_override = m_brass
+		ring.rotation = Vector3(0, 0, PI / 2)
+		ring.position = Vector3(side * (hw - 0.01), 0, 0)
+		ring.scale = Vector3(1, 0.4, 1)
+		wheel_pivot.add_child(ring)
+
+	# --- Armour cowl over the front/top of the wheel -------------------------
+	var cw := hw + 0.07
+	var cowl := MeshInstance3D.new()
+	cowl.mesh = _shell(-cw, cw, R * 0.6, R + 0.08, -0.35, 1.95, 22)
+	cowl.material_override = m_shell
+	cowl.position = hub
+	lean_root.add_child(cowl)
+	for side: float in [-1.0, 1.0]:
+		var trim := MeshInstance3D.new()
+		trim.mesh = _shell(side * cw - 0.02, side * cw + 0.02, R + 0.02, R + 0.1, -0.35, 1.95, 22)
+		trim.material_override = m_shell_brass
+		trim.position = hub
+		lean_root.add_child(trim)
+		# crown emblem on each side
+		var crown := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.17, 0.17)
+		crown.mesh = q
+		crown.material_override = _tex_mat("res://crown.png", true)
+		var ca := 0.55
+		crown.position = hub + Vector3(side * (cw + 0.006), sin(ca) * R * 0.86, -cos(ca) * R * 0.86)
+		crown.rotation = Vector3(0, side * PI / 2, 0)
+		lean_root.add_child(crown)
+	# rivets
+	var rv_x: Array = []
+	for side: float in [-1.0, 1.0]:
+		for k in 10:
+			var a := -0.3 + 2.2 * float(k) / 9.0
+			rv_x.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.022), hub + Vector3(side * (cw + 0.004), sin(a) * (R + 0.04), -cos(a) * (R + 0.04))))
+	var rmm := MultiMesh.new()
+	rmm.transform_format = MultiMesh.TRANSFORM_3D
+	var rs := SphereMesh.new()
+	rs.radial_segments = 6
+	rs.rings = 3
+	rmm.mesh = rs
+	rmm.instance_count = rv_x.size()
+	for i in rv_x.size():
+		rmm.set_instance_transform(i, rv_x[i])
+	var rivets := MultiMeshInstance3D.new()
+	rivets.multimesh = rmm
+	rivets.material_override = m_brass
+	lean_root.add_child(rivets)
+
+	# --- Caged headlight -------------------------------------------------------
+	var ha := 0.42
+	var hdir := Vector3(0, sin(ha) * 0.55, -cos(ha)).normalized()
+	var hpos := hub + Vector3(0, sin(ha), -cos(ha)) * (R + 0.13)
+	var head_root := Node3D.new()
+	head_root.transform = Transform3D(Basis.looking_at(hdir, Vector3.UP).scaled(Vector3.ONE * 1.3), hpos)
+	lean_root.add_child(head_root)
+	var housing := CylinderMesh.new()
+	housing.top_radius = 0.14
+	housing.bottom_radius = 0.12
+	housing.height = 0.14
+	housing.radial_segments = 16
+	_part(housing, m_brass, head_root, Vector3(0, 0, -0.02), Vector3(-PI / 2, 0, 0))
+	var lens_m := StandardMaterial3D.new()
+	lens_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_m.albedo_color = Color(1.0, 0.92, 0.65)
+	lens_m.emission_enabled = true
+	lens_m.emission = Color(1.0, 0.85, 0.5)
+	lens_m.emission_energy_multiplier = 2.5
+	var lens := SphereMesh.new()
+	lens.radius = 0.125
+	lens.height = 0.08
+	_part(lens, lens_m, head_root, Vector3(0, 0, -0.09), Vector3(PI / 2, 0, 0))
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.014, 0.25, 0.014)
+	for k in 3:
+		_part(bar, m_dark, head_root, Vector3((k - 1) * 0.06, 0, -0.13), Vector3.ZERO)
+	_part(bar, m_dark, head_root, Vector3(0, 0, -0.13), Vector3(0, 0, PI / 2))
+	var bezel := TorusMesh.new()
+	bezel.inner_radius = 0.12
+	bezel.outer_radius = 0.15
+	_part(bezel, m_brass, head_root, Vector3(0, 0, -0.1), Vector3(PI / 2, 0, 0))
+
+	# --- Engine block behind/under the seat --------------------------------------
+	var eng := Vector3(0, 0.8, 0.56)
+	var block := BoxMesh.new()
+	block.size = Vector3(0.3, 0.24, 0.24)
+	_part(block, m_paint, lean_root, eng, Vector3.ZERO)
+	var fin := CylinderMesh.new()
+	fin.top_radius = 0.09
+	fin.bottom_radius = 0.09
+	fin.height = 0.36
+	fin.radial_segments = 12
+	for k in 4:
+		var f_mi := _part(fin, m_steel, lean_root, eng + Vector3(0, 0.15, -0.08 + k * 0.055), Vector3(0, 0, PI / 2))
+		f_mi.scale = Vector3(1, 1, 0.35)
+	for side: float in [-1.0, 1.0]:
+		var plaque := MeshInstance3D.new()
+		var pq := QuadMesh.new()
+		pq.size = Vector2(0.15, 0.15)
+		plaque.mesh = pq
+		plaque.material_override = _tex_mat("res://crown.png", true)
+		plaque.position = eng + Vector3(side * 0.156, 0, 0)
+		plaque.rotation = Vector3(0, side * PI / 2, 0)
+		lean_root.add_child(plaque)
+		# brass pipework from engine round to the hub
+		_tube(lean_root, eng + Vector3(side * 0.12, -0.08, -0.1), hub + Vector3(side * (hw + 0.03), 0.12, 0.18), 0.028, m_brass)
+		# exhaust stacks
+		var base := eng + Vector3(side * 0.1, 0.0, 0.12)
+		var tip := Vector3(side * 0.13, 1.38, 0.98)
+		_tube(lean_root, base, tip, 0.05, m_steel, 0.06)
+		_tube(lean_root, tip - (tip - base).normalized() * 0.06, tip + (tip - base).normalized() * 0.03, 0.068, m_dark)
+		var st := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 1, 0.3), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
+		st.position = tip + Vector3(0, 0.05, 0.02)
+		st.emitting = true
+		lean_root.add_child(st)
+		steam.append(st)
+		# seat stays and hub axle supports
+		_tube(lean_root, hub + Vector3(side * (hw + 0.05), 0, 0), Vector3(side * 0.12, ART_SEAT_Y - 0.08, ART_SEAT_Z), 0.03, m_paint)
+
+	# --- Seat ----------------------------------------------------------------------
+	var seat_mesh := SphereMesh.new()
+	seat_mesh.radius = 0.18
+	seat_mesh.height = 0.16
+	var seat := _part(seat_mesh, m_leather, lean_root, Vector3(0, ART_SEAT_Y - 0.05, ART_SEAT_Z + 0.02), Vector3.ZERO)
+	seat.scale = Vector3(1.0, 1.0, 1.35)
+	var pan := BoxMesh.new()
+	pan.size = Vector3(0.28, 0.04, 0.42)
+	_part(pan, m_dark, lean_root, Vector3(0, ART_SEAT_Y - 0.1, ART_SEAT_Z + 0.02), Vector3.ZERO)
+
+	# --- Handlebars + gauge --------------------------------------------------------
+	var stem_base := hub + Vector3(0, sin(1.45), -cos(1.45)) * (R + 0.08)
+	var stem_top := Vector3(0, bars.y + 0.02, bars.z - 0.04)
+	_tube(lean_root, stem_base, stem_top, 0.035, m_brass)
+	for side: float in [-1.0, 1.0]:
+		var mid := Vector3(side * 0.14, bars.y + 0.03, bars.z - 0.05)
+		var end := Vector3(side * (bars.x + 0.06), bars.y, bars.z)
+		_tube(lean_root, stem_top, mid, 0.022, m_steel)
+		_tube(lean_root, mid, end - Vector3(side * 0.08, 0, 0), 0.022, m_steel)
+		_tube(lean_root, end - Vector3(side * 0.1, 0, 0), end + Vector3(side * 0.02, 0, 0), 0.03, m_dark)
+	var gauge_root := Node3D.new()
+	gauge_root.position = stem_top + Vector3(0, 0.09, 0.0)
+	gauge_root.rotation = Vector3(-0.5, 0, 0)
+	lean_root.add_child(gauge_root)
+	var gh := CylinderMesh.new()
+	gh.top_radius = 0.075
+	gh.bottom_radius = 0.075
+	gh.height = 0.05
+	gh.radial_segments = 16
+	_part(gh, m_brass, gauge_root, Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	var face := MeshInstance3D.new()
+	face.mesh = _disc(0.066, 1.0)
+	face.material_override = _tex_mat("res://gauge.png", true)
+	face.rotation = Vector3(0, -PI / 2, 0)
+	face.position = Vector3(0, 0, 0.027)
+	gauge_root.add_child(face)
+
+	# --- Axle, cranks and pedals ----------------------------------------------------
+	_tube(lean_root, hub - Vector3(PEDAL_X - 0.02, 0, 0), hub + Vector3(PEDAL_X - 0.02, 0, 0), 0.03, m_dark)
+	var arm := BoxMesh.new()
+	arm.size = Vector3(0.03, CRANK_LEN, 0.04)
+	_part(arm, m_steel, crank_pivot, Vector3(-(PEDAL_X - 0.04), CRANK_LEN / 2.0, 0), Vector3.ZERO)
+	_part(arm, m_steel, crank_pivot, Vector3(PEDAL_X - 0.04, -CRANK_LEN / 2.0, 0), Vector3.ZERO)
+	var pedal := BoxMesh.new()
+	pedal.size = Vector3(0.1, 0.025, 0.07)
+	_part(pedal, m_dark, crank_pivot, Vector3(-PEDAL_X, CRANK_LEN, 0), Vector3.ZERO)
+	_part(pedal, m_dark, crank_pivot, Vector3(PEDAL_X, -CRANK_LEN, 0), Vector3.ZERO)
 
 
 # ================================================================ generated models

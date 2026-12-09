@@ -21,7 +21,7 @@ const PLAYER_CFG := {
 
 const RIVALS := [
 	{
-		"name": "JETT", "base_rpm": 87.0, "plate": "1",
+		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1",
 		"frame": Color(0.78, 0.72, 0.55), "accent": Color(0.75, 0.15, 0.15), "jacket": Color(0.1, 0.1, 0.12),
 		"pants": Color(0.2, 0.2, 0.25), "hair": Color(0.92, 0.92, 0.95), "hair_style": "bob", "tag": Color(0.92, 0.92, 1.0),
 		"lines": {
@@ -30,7 +30,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "KNUCKS", "base_rpm": 86.0, "plate": "2",
+		"name": "KNUCKS", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2",
 		"frame": Color(0.7, 0.55, 0.25), "accent": Color(0.2, 0.2, 0.2), "jacket": Color(0.3, 0.42, 0.22),
 		"pants": Color(0.28, 0.25, 0.2), "hair": Color(0.95, 0.82, 0.3), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.35),
 		"lines": {
@@ -39,7 +39,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "PIXIE", "base_rpm": 84.0, "plate": "13",
+		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "13",
 		"frame": Color(0.8, 0.45, 0.4), "accent": Color(0.95, 0.35, 0.6), "jacket": Color(0.12, 0.1, 0.14),
 		"pants": Color(0.85, 0.4, 0.6), "hair": Color(1.0, 0.5, 0.75), "hair_style": "twin", "tag": Color(1.0, 0.55, 0.8),
 		"lines": {
@@ -48,7 +48,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "DIESEL", "base_rpm": 81.0, "plate": "8",
+		"name": "DIESEL", "paint": Color(0.6, 0.36, 0.18), "base_rpm": 81.0, "plate": "8",
 		"frame": Color(0.5, 0.4, 0.3), "accent": Color(0.85, 0.5, 0.15), "jacket": Color(0.45, 0.28, 0.16),
 		"pants": Color(0.2, 0.22, 0.3), "hair": Color(0.15, 0.12, 0.1), "hair_style": "buzz", "tag": Color(1.0, 0.65, 0.3),
 		"lines": {
@@ -57,7 +57,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "MIKA", "base_rpm": 83.0, "plate": "5",
+		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5",
 		"frame": Color(0.75, 0.7, 0.6), "accent": Color(0.3, 0.75, 0.8), "jacket": Color(0.15, 0.55, 0.6),
 		"pants": Color(0.9, 0.9, 0.92), "hair": Color(0.6, 0.35, 0.85), "hair_style": "puffy", "tag": Color(0.5, 0.95, 1.0),
 		"lines": {
@@ -66,7 +66,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "BEAN", "base_rpm": 77.0, "plate": "99",
+		"name": "BEAN", "paint": Color(0.74, 0.6, 0.24), "base_rpm": 77.0, "plate": "99",
 		"frame": Color(0.65, 0.6, 0.45), "accent": Color(0.4, 0.6, 0.25), "jacket": Color(0.95, 0.8, 0.25),
 		"pants": Color(0.3, 0.35, 0.6), "hair": Color(0.95, 0.5, 0.15), "hair_style": "beanie", "tag": Color(1.0, 0.9, 0.35),
 		"lines": {
@@ -75,7 +75,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "RAZ", "base_rpm": 85.0, "plate": "7",
+		"name": "RAZ", "paint": Color(0.2, 0.27, 0.45), "base_rpm": 85.0, "plate": "7",
 		"frame": Color(0.55, 0.5, 0.55), "accent": Color(0.95, 0.75, 0.2), "jacket": Color(0.8, 0.12, 0.15),
 		"pants": Color(0.12, 0.12, 0.14), "hair": Color(0.2, 0.45, 0.95), "hair_style": "mohawk", "tag": Color(0.45, 0.65, 1.0),
 		"lines": {
