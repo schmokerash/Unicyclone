@@ -1,0 +1,112 @@
+name: Build Unicyclone APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Arrange flat files into folders
+        run: |
+          place() { if [ -f "$1" ]; then mkdir -p "$(dirname "$2")"; mv "$1" "$2"; fi; }
+          place CadenceBlePlugin.java          plugin/src/main/java/com/pedalpowergames/cadenceble/CadenceBlePlugin.java
+          place plugin_AndroidManifest.xml     plugin/src/main/AndroidManifest.xml
+          place plugin_build.gradle            plugin/build.gradle
+          place plugin_settings.gradle         plugin/settings.gradle
+          place plugin_gradle.properties       plugin/gradle.properties
+          place cadence_ble_plugin.cfg         addons/cadence_ble/plugin.cfg
+          place cadence_ble_export.gd          addons/cadence_ble/cadence_ble_export.gd
+          mkdir -p addons/cadence_ble/bin
+          touch plugin/.gdignore
+          find . -path ./.git -prune -o -type f -print | sort
+
+      - name: Build CadenceBLE Android plugin (.aar)
+        working-directory: plugin
+        run: gradle assembleRelease -PgodotVersion=${GODOT_VERSION}.stable --no-daemon --stacktrace
+
+      - name: Install plugin into addon
+        run: |
+          cp plugin/build/outputs/aar/*-release.aar addons/cadence_ble/bin/cadence-ble-release.aar
+          ls -la addons/cadence_ble/bin
+
+      - name: Download Godot and export templates
+        run: |
+          V=${GODOT_VERSION}
+          cd $HOME
+          wget -q https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz
+          unzip -q Godot_v${V}-stable_linux.x86_64.zip
+          mv Godot_v${V}-stable_linux.x86_64 $HOME/godot
+          chmod +x $HOME/godot
+          mkdir -p $HOME/.local/share/godot/export_templates/${V}.stable
+          unzip -q Godot_v${V}-stable_export_templates.tpz -d $HOME/tpl
+          mv $HOME/tpl/templates/* $HOME/.local/share/godot/export_templates/${V}.stable/
+          rm -rf $HOME/tpl *.zip *.tpz
+
+      - name: Install Android build template
+        run: |
+          V=${GODOT_VERSION}
+          mkdir -p android/build
+          unzip -q $HOME/.local/share/godot/export_templates/${V}.stable/android_source.zip -d android/build
+          echo "${V}.stable" > android/.build_version
+          touch android/build/.gdignore
+
+      - name: Debug keystore and editor settings
+        run: |
+          keytool -genkeypair -v -keystore $HOME/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          MM=$(echo ${GODOT_VERSION} | cut -d. -f1,2)
+          mkdir -p $HOME/.config/godot
+          for f in editor_settings-4.tres editor_settings-${MM}.tres; do
+            {
+              echo '[gd_resource type="EditorSettings" format=3]'
+              echo ''
+              echo '[resource]'
+              echo "export/android/android_sdk_path = \"${ANDROID_HOME}\""
+              echo "export/android/java_sdk_path = \"${JAVA_HOME}\""
+              echo "export/android/debug_keystore = \"$HOME/debug.keystore\""
+              echo 'export/android/debug_keystore_user = "androiddebugkey"'
+              echo 'export/android/debug_keystore_pass = "android"'
+            } > $HOME/.config/godot/$f
+          done
+          cat $HOME/.config/godot/editor_settings-4.tres
+
+      - name: Import project
+        run: $HOME/godot --headless --path . --import || true
+
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          $HOME/godot --headless --path . --export-debug "Android" build/unicyclone.apk
+          test -f build/unicyclone.apk
+          ls -la build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: unicyclone-apk
+          path: build/unicyclone.apk
