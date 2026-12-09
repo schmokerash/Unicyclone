@@ -47,5 +47,5 @@ saddle contact point (0, -0.28, -0.30) in model units, shifted 7 cm back on the 
 ## Combined rider + bike models (v0.19)
 `jett_combo.glb`: Jett on the flame hog generated as one model (~145k tris, 2K textures), mounted whole
 via GLB_MECHS ("rider_included": true). Sized so the seated rider reads the same height as the others.
-- Jett's tyre came out oval from Meshy; it was rounded by pushing tyre vertices radially to a true
-  circle (r = 0.59 model units) about the rim centre (z 0.10, y -0.45). Same fix works for other models.
+- Jett (v2 upload, no stray peg): tyre lightly rounded by pushing tyre vertices radially to a true
+  circle (r = 0.597 model units) about the wheel centre (z 0.056, y -0.358). Same fix works for other models.

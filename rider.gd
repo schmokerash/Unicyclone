@@ -41,10 +41,10 @@ const GLB_MECHS := {
 	},
 	"jett_combo": {
 		"body": "res://jett_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.450, 0.100), "r_model": 0.590, "r": 0.614,
+		"hub": Vector3(0.0, -0.358, 0.056), "r_model": 0.597, "r": 0.621,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
-		"exhaust": Vector3(0.0, 1.480, 0.840), "char_height": 1.75,
+		"exhaust": Vector3(0.0, 1.390, 0.840), "char_height": 1.75,
 	},
 	"mono": {
 		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
