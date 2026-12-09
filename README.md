@@ -35,6 +35,6 @@ each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automati
 (wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd. Raz and Bean still use the code-built mech.
 
 ## Rival riders (v0.9)
-- `warrior.glb`: Diesel, the Viking (rides bike_viking). `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `biker.glb`: the flame biker as Jett (rides bike_mono). Reduced to ~33k tris, auto-rigged with
+- `warrior.glb`: Diesel, the Viking (rides bike_viking). `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `biker.glb`: the flame biker as Jett (rides bike_mono). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc). Reduced to ~33k tris, auto-rigged with
   per-character landmarks (see autorig config in the commit message). Riders with `"character"` in
   their cfg get the skinned model + IK; others keep the block body.

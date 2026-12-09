@@ -30,7 +30,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "KNUCKS", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "apoc",
+		"name": "KNUCKS", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "apoc", "character": "nomad", "char_height": 1.78,
 		"frame": Color(0.7, 0.55, 0.25), "accent": Color(0.2, 0.2, 0.2), "jacket": Color(0.3, 0.42, 0.22),
 		"pants": Color(0.28, 0.25, 0.2), "hair": Color(0.95, 0.82, 0.3), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.35),
 		"lines": {
