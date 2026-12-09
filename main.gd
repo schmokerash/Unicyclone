@@ -57,7 +57,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi",
+		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi", "character": "traveler", "char_height": 1.75,
 		"frame": Color(0.75, 0.7, 0.6), "accent": Color(0.3, 0.75, 0.8), "jacket": Color(0.15, 0.55, 0.6),
 		"pants": Color(0.9, 0.9, 0.92), "hair": Color(0.6, 0.35, 0.85), "hair_style": "puffy", "tag": Color(0.5, 0.95, 1.0),
 		"lines": {
