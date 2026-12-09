@@ -39,6 +39,13 @@ const GLB_MECHS := {
 		"peg": Vector3(0.300, 0.355, 0.300), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
 	},
+	"jett_combo": {
+		"body": "res://jett_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.358, 0.112), "r_model": 0.593, "r": 0.617,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(0.0, 1.386, 0.843), "char_height": 1.75,
+	},
 	"mono": {
 		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.151, -0.135, 0.000), "r_model": 0.791, "r": 0.567,
@@ -378,7 +385,12 @@ func setup(cfg: Dictionary) -> void:
 		_part(upper, m_skin, a, Vector3(0.0, -0.46, 0), Vector3.ZERO)
 		_part(hand, m_dark, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
 
-	if cfg.has("seated") and SEATED.has(str(cfg["seated"])) and ResourceLoader.exists(SEATED[str(cfg["seated"])]["file"]):
+	if GLB_MECHS.has(mech_kind) and bool((GLB_MECHS[mech_kind] as Dictionary).get("rider_included", false)):
+		# Rider is part of the bike model: hide the stand-in body.
+		torso_root.visible = false
+		for n in [thigh_l, thigh_r, shin_l, shin_r, shoe_l, shoe_r]:
+			(n as Node3D).visible = false
+	elif cfg.has("seated") and SEATED.has(str(cfg["seated"])) and ResourceLoader.exists(SEATED[str(cfg["seated"])]["file"]):
 		_build_seated(SEATED[str(cfg["seated"])])
 	elif cfg.has("character"):
 		if cfg.has("char_height"):

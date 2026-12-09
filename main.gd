@@ -15,7 +15,7 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS, VIEWER }
 
 const VIEW_POS := Vector3(0, 400, 0)   # turntable floats high above the docks
 const BIKE_NAMES := {
-	"sakura": "SAKURA #77", "mono": "FLAME HOG", "apoc": "NO RULES", "bunny": "BAD BUNNY",
+	"sakura": "SAKURA #77", "mono": "FLAME HOG", "jett_combo": "FLAME HOG", "apoc": "NO RULES", "bunny": "BAD BUNNY",
 	"viking": "VIKING", "koi": "KOI", "art": "SCRAP MECH",
 }
 
@@ -27,7 +27,7 @@ const PLAYER_CFG := {
 
 const RIVALS := [
 	{
-		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1", "mech": "mono", "character": "biker", "char_height": 1.7,
+		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1", "mech": "jett_combo",
 		"frame": Color(0.78, 0.72, 0.55), "accent": Color(0.75, 0.15, 0.15), "jacket": Color(0.1, 0.1, 0.12),
 		"pants": Color(0.2, 0.2, 0.25), "hair": Color(0.92, 0.92, 0.95), "hair_style": "bob", "tag": Color(0.92, 0.92, 1.0),
 		"lines": {

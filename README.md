@@ -43,3 +43,7 @@ each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automati
 Characters generated already in a riding pose are mounted rigidly (no rig, no deformation).
 `knucks_seated.glb` (Knucks): ~37k tris, scale 0.747 m/unit (from head size vs his standing model),
 saddle contact point (0, -0.28, -0.30) in model units, shifted 7 cm back on the saddle. Add more via SEATED in rider.gd + `"seated"` in the rider cfg.
+
+## Combined rider + bike models (v0.19)
+`jett_combo.glb`: Jett on the flame hog generated as one model (~145k tris, 2K textures), mounted whole
+via GLB_MECHS ("rider_included": true). Sized so the seated rider reads the same height as the others.
