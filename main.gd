@@ -39,7 +39,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "77", "mech": "bunny",
+		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "77", "mech": "bunny", "character": "bunnygirl", "char_height": 1.65,
 		"frame": Color(0.8, 0.45, 0.4), "accent": Color(0.95, 0.35, 0.6), "jacket": Color(0.12, 0.1, 0.14),
 		"pants": Color(0.85, 0.4, 0.6), "hair": Color(1.0, 0.5, 0.75), "hair_style": "twin", "tag": Color(1.0, 0.55, 0.8),
 		"lines": {
