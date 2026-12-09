@@ -1,15 +1,17 @@
 class_name Rider
 extends Node3D
 
-## A cel-shaded unicycle and rider built from primitives. Animated from speed + cadence.
+## A cel-shaded steampunk mech unicycle and teen rider built from primitives.
+## Animated from speed + cadence, with road spray, corner sparks and exhaust steam.
 
-const WHEEL_R := 0.37
+const WHEEL_R := 0.42
 const CRANK_LEN := 0.14
-const HIP_Y := 1.0
-const THIGH := 0.43
-const SHIN := 0.43
+const HIP_Y := 1.12
+const THIGH := 0.46
+const SHIN := 0.46
 
 static var _outline: ShaderMaterial
+static var _soft_tex: GradientTexture2D
 
 var lean_root: Node3D
 var wheel_pivot: Node3D
@@ -25,7 +27,13 @@ var shoe_l: MeshInstance3D
 var shoe_r: MeshInstance3D
 var bubble: Label3D
 var name_tag: Label3D
+var tag_color := Color.WHITE
 
+var spray: GPUParticles3D
+var sparks: GPUParticles3D
+var steam: Array[GPUParticles3D] = []
+
+var wet := 0.0          ## 0 dry road, 1 soaked (spray amount)
 var wheel_angle := 0.0
 var crank_angle := 0.0
 var t := 0.0
@@ -34,21 +42,27 @@ var bubble_time := 0.0
 
 func setup(cfg: Dictionary) -> void:
 	var frame_col: Color = cfg.get("frame", Color(0.85, 0.65, 0.25))
+	var accent: Color = cfg.get("accent", Color(0.55, 0.22, 0.14))
 	var jacket: Color = cfg.get("jacket", Color(0.85, 0.15, 0.15))
 	var pants: Color = cfg.get("pants", Color(0.15, 0.45, 0.55))
 	var hair: Color = cfg.get("hair", Color(0.45, 0.25, 0.12))
 	var skin: Color = cfg.get("skin", Color(0.98, 0.8, 0.66))
 	var style: String = cfg.get("hair_style", "puffy")
+	var plate_text: String = cfg.get("plate", "")
+	tag_color = cfg.get("tag", Color.WHITE)
 
 	var m_frame := _toon(frame_col)
+	var m_accent := _toon(accent)
 	var m_tyre := _toon(Color(0.1, 0.09, 0.12))
-	var m_metal := _toon(Color(0.7, 0.72, 0.78))
+	var m_metal := _toon(Color(0.62, 0.62, 0.66))
+	var m_dark := _toon(Color(0.18, 0.16, 0.16))
 	var m_jacket := _toon(jacket)
 	var m_pants := _toon(pants)
 	var m_hair := _toon(hair)
 	var m_skin := _toon(skin)
 	var m_shoe := _toon(Color(0.95, 0.95, 0.95))
 	var m_goggle := _toon(Color(0.95, 0.6, 0.15))
+	var m_gauge := _toon(Color(0.95, 0.93, 0.85))
 	var m_light := StandardMaterial3D.new()
 	m_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m_light.albedo_color = Color(1.0, 0.95, 0.7)
@@ -58,79 +72,128 @@ func setup(cfg: Dictionary) -> void:
 
 	lean_root = Node3D.new()
 	add_child(lean_root)
+	var hub_pos := Vector3(0, WHEEL_R, 0)
 
 	# --- Wheel ---------------------------------------------------------
 	wheel_pivot = Node3D.new()
-	wheel_pivot.position = Vector3(0, WHEEL_R, 0)
+	wheel_pivot.position = hub_pos
 	lean_root.add_child(wheel_pivot)
 	var tyre := TorusMesh.new()
-	tyre.inner_radius = WHEEL_R - 0.075
+	tyre.inner_radius = WHEEL_R - 0.11
 	tyre.outer_radius = WHEEL_R
-	tyre.rings = 32
+	tyre.rings = 36
 	tyre.ring_segments = 10
 	_part(tyre, m_tyre, wheel_pivot, Vector3.ZERO, Vector3(0, 0, PI / 2))
-	var rim := TorusMesh.new()
-	rim.inner_radius = WHEEL_R - 0.1
-	rim.outer_radius = WHEEL_R - 0.07
-	rim.rings = 32
-	rim.ring_segments = 6
-	_part(rim, m_frame, wheel_pivot, Vector3.ZERO, Vector3(0, 0, PI / 2))
 	var spoke := BoxMesh.new()
-	spoke.size = Vector3(0.025, (WHEEL_R - 0.09) * 2.0, 0.035)
+	spoke.size = Vector3(0.03, (WHEEL_R - 0.1) * 2.0, 0.05)
 	for i in 3:
 		_part(spoke, m_metal, wheel_pivot, Vector3.ZERO, Vector3(i * PI / 3.0, 0, 0))
-	var hub := CylinderMesh.new()
-	hub.top_radius = 0.06
-	hub.bottom_radius = 0.06
-	hub.height = 0.2
-	_part(hub, m_metal, wheel_pivot, Vector3.ZERO, Vector3(0, 0, PI / 2))
 
-	# --- Armoured front cowl + exhausts (the Unicyclone look) -------------
-	var cowl := BoxMesh.new()
-	cowl.size = Vector3(0.22, 0.42, 0.16)
-	_part(cowl, m_frame, lean_root, Vector3(0, WHEEL_R + 0.12, -WHEEL_R - 0.02), Vector3(-0.35, 0, 0))
-	var lamp := SphereMesh.new()
-	lamp.radius = 0.07
-	lamp.height = 0.1
-	_part(lamp, m_light, lean_root, Vector3(0, WHEEL_R + 0.26, -WHEEL_R - 0.1), Vector3.ZERO)
-	var pipe := CylinderMesh.new()
-	pipe.top_radius = 0.035
-	pipe.bottom_radius = 0.045
-	pipe.height = 0.55
+	# --- Mech armour: hub covers, front/top plates, headlight, gauge --------
+	var disc := CylinderMesh.new()
+	disc.top_radius = WHEEL_R * 0.62
+	disc.bottom_radius = WHEEL_R * 0.66
+	disc.height = 0.04
+	disc.radial_segments = 20
 	for side: float in [-1.0, 1.0]:
-		_part(pipe, m_metal, lean_root, Vector3(0.13 * side, WHEEL_R + 0.18, WHEEL_R * 0.55), Vector3(-0.9, 0, 0))
+		_part(disc, m_frame, lean_root, hub_pos + Vector3(0.085 * side, 0, 0), Vector3(0, 0, PI / 2))
+	var rp := WHEEL_R + 0.07
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.3, 0.05, 0.25)
+	for k in 6:
+		var a := -0.25 + 2.25 * float(k) / 5.0
+		_part(plate, m_accent if k == 0 else m_frame, lean_root, hub_pos + Vector3(0, sin(a), -cos(a)) * rp, Vector3(a - PI / 2, 0, 0))
+	var nose := BoxMesh.new()
+	nose.size = Vector3(0.34, 0.07, 0.3)
+	_part(nose, m_accent, lean_root, hub_pos + Vector3(0, sin(0.25), -cos(0.25)) * (rp + 0.03), Vector3(0.25 - PI / 2, 0, 0))
+	var lamp := SphereMesh.new()
+	lamp.radius = 0.08
+	lamp.height = 0.12
+	_part(lamp, m_light, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.06)), Vector3.ZERO)
+	var lamp_ring := TorusMesh.new()
+	lamp_ring.inner_radius = 0.075
+	lamp_ring.outer_radius = 0.1
+	_part(lamp_ring, m_metal, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.05)), Vector3(PI / 2, 0, 0))
+	var gauge := CylinderMesh.new()
+	gauge.top_radius = 0.075
+	gauge.bottom_radius = 0.085
+	gauge.height = 0.04
+	var ga := 1.25
+	_part(gauge, m_gauge, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.04), Vector3(ga - PI / 2, 0, 0))
+	var needle := BoxMesh.new()
+	needle.size = Vector3(0.012, 0.012, 0.06)
+	_part(needle, m_accent, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.065), Vector3(ga - PI / 2, 0.6, 0))
+	if plate_text != "":
+		var pl := Label3D.new()
+		pl.text = plate_text
+		pl.font_size = 48
+		pl.pixel_size = 0.0035
+		pl.outline_size = 8
+		pl.modulate = Color(0.1, 0.08, 0.06)
+		pl.outline_modulate = Color(0.95, 0.9, 0.75)
+		pl.position = hub_pos + Vector3(0, -0.02, -(rp + 0.07))
+		pl.rotation = Vector3(0.2, PI, 0)
+		lean_root.add_child(pl)
+
+	# --- Engine block, coiled pipes, exhaust stacks -----------------------
+	var engine := BoxMesh.new()
+	engine.size = Vector3(0.2, 0.2, 0.22)
+	_part(engine, m_dark, lean_root, Vector3(0, HIP_Y - 0.2, 0.14), Vector3.ZERO)
+	var coil := TorusMesh.new()
+	coil.inner_radius = 0.055
+	coil.outer_radius = 0.08
+	for side: float in [-1.0, 1.0]:
+		_part(coil, m_frame, lean_root, Vector3(0.12 * side, HIP_Y - 0.24, 0.12), Vector3(0, 0, PI / 2))
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = 0.045
+	pipe.bottom_radius = 0.035
+	pipe.height = 0.6
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.06
+	cap.bottom_radius = 0.05
+	cap.height = 0.07
+	var axis := Vector3(0, cos(0.7), sin(0.7))
+	for side: float in [-1.0, 1.0]:
+		var centre := Vector3(0.17 * side, WHEEL_R + 0.15, 0.28)
+		_part(pipe, m_metal, lean_root, centre, Vector3(0.7, 0, 0))
+		_part(cap, m_dark, lean_root, centre + axis * 0.31, Vector3(0.7, 0, 0))
+		var s := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 1, 0.3), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
+		s.position = centre + axis * 0.36
+		s.emitting = true
+		lean_root.add_child(s)
+		steam.append(s)
 
 	# --- Frame + seat ------------------------------------------------------
 	var post := BoxMesh.new()
-	post.size = Vector3(0.04, 0.6, 0.05)
+	post.size = Vector3(0.045, HIP_Y - 0.04 - WHEEL_R, 0.05)
 	for side: float in [-1.0, 1.0]:
-		_part(post, m_frame, lean_root, Vector3(0.09 * side, WHEEL_R + 0.3, 0), Vector3.ZERO)
+		_part(post, m_frame, lean_root, Vector3(0.1 * side, WHEEL_R + (HIP_Y - 0.04 - WHEEL_R) * 0.5, 0), Vector3.ZERO)
 	var seat := BoxMesh.new()
-	seat.size = Vector3(0.2, 0.07, 0.34)
+	seat.size = Vector3(0.22, 0.08, 0.36)
 	_part(seat, m_tyre, lean_root, Vector3(0, HIP_Y - 0.04, 0.02), Vector3.ZERO)
 
 	# --- Cranks ---------------------------------------------------------------
 	crank_pivot = Node3D.new()
-	crank_pivot.position = Vector3(0, WHEEL_R, 0)
+	crank_pivot.position = hub_pos
 	lean_root.add_child(crank_pivot)
 	var arm := BoxMesh.new()
 	arm.size = Vector3(0.03, CRANK_LEN, 0.035)
-	_part(arm, m_metal, crank_pivot, Vector3(-0.13, CRANK_LEN / 2.0, 0), Vector3.ZERO)
-	_part(arm, m_metal, crank_pivot, Vector3(0.13, -CRANK_LEN / 2.0, 0), Vector3.ZERO)
+	_part(arm, m_metal, crank_pivot, Vector3(-0.14, CRANK_LEN / 2.0, 0), Vector3.ZERO)
+	_part(arm, m_metal, crank_pivot, Vector3(0.14, -CRANK_LEN / 2.0, 0), Vector3.ZERO)
 
 	# --- Legs (positioned every frame with simple IK) -----------------------
 	var thigh_mesh := CapsuleMesh.new()
 	thigh_mesh.radius = 0.075
 	thigh_mesh.height = THIGH + 0.1
 	var shin_mesh := CapsuleMesh.new()
-	shin_mesh.radius = 0.06
+	shin_mesh.radius = 0.062
 	shin_mesh.height = SHIN + 0.08
 	thigh_l = _part(thigh_mesh, m_pants, lean_root, Vector3.ZERO, Vector3.ZERO)
 	thigh_r = _part(thigh_mesh, m_pants, lean_root, Vector3.ZERO, Vector3.ZERO)
 	shin_l = _part(shin_mesh, m_pants, lean_root, Vector3.ZERO, Vector3.ZERO)
 	shin_r = _part(shin_mesh, m_pants, lean_root, Vector3.ZERO, Vector3.ZERO)
 	var shoe := BoxMesh.new()
-	shoe.size = Vector3(0.11, 0.09, 0.24)
+	shoe.size = Vector3(0.12, 0.1, 0.26)
 	shoe_l = _part(shoe, m_shoe, lean_root, Vector3.ZERO, Vector3.ZERO)
 	shoe_r = _part(shoe, m_shoe, lean_root, Vector3.ZERO, Vector3.ZERO)
 
@@ -139,38 +202,50 @@ func setup(cfg: Dictionary) -> void:
 	torso_root.position = Vector3(0, HIP_Y, 0.02)
 	lean_root.add_child(torso_root)
 	var torso := CapsuleMesh.new()
-	torso.radius = 0.17
+	torso.radius = 0.18
 	torso.height = 0.62
 	_part(torso, m_jacket, torso_root, Vector3(0, 0.3, 0), Vector3.ZERO)
+	var collar := TorusMesh.new()
+	collar.inner_radius = 0.09
+	collar.outer_radius = 0.15
+	_part(collar, m_jacket, torso_root, Vector3(0, 0.6, 0), Vector3.ZERO)
 	var head := SphereMesh.new()
 	head.radius = 0.15
 	head.height = 0.3
 	_part(head, m_skin, torso_root, Vector3(0, 0.78, 0), Vector3.ZERO)
 	var goggles := BoxMesh.new()
-	goggles.size = Vector3(0.27, 0.07, 0.06)
+	goggles.size = Vector3(0.28, 0.07, 0.06)
 	_part(goggles, m_goggle, torso_root, Vector3(0, 0.86, -0.12), Vector3(-0.3, 0, 0))
 	_build_hair(style, m_hair)
 
 	var upper := CapsuleMesh.new()
-	upper.radius = 0.06
+	upper.radius = 0.065
 	upper.height = 0.36
 	var hand := SphereMesh.new()
-	hand.radius = 0.055
-	hand.height = 0.11
+	hand.radius = 0.06
+	hand.height = 0.12
 	arm_l = Node3D.new()
 	arm_r = Node3D.new()
 	for pair in [[arm_l, -1.0], [arm_r, 1.0]]:
 		var a: Node3D = pair[0]
 		var side: float = pair[1]
-		a.position = Vector3(0.2 * side, 0.52, 0)
+		a.position = Vector3(0.21 * side, 0.52, 0)
 		torso_root.add_child(a)
 		_part(upper, m_jacket, a, Vector3(0.0, -0.16, 0), Vector3.ZERO)
 		_part(upper, m_skin, a, Vector3(0.0, -0.46, 0), Vector3.ZERO)
-		_part(hand, m_skin, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
+		_part(hand, m_dark, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
+
+	# --- Spray + sparks ------------------------------------------------------
+	spray = _particles(48, 0.5, 0.36, Color(0.86, 0.9, 0.95, 0.5), Vector3(0, 0.5, 1), 22.0, 2.0, 4.5, Vector3(0, -7, 0), 2.2)
+	spray.position = Vector3(0, 0.08, 0.32)
+	lean_root.add_child(spray)
+	sparks = _particles(32, 0.35, 0.07, Color(1.0, 0.65, 0.25, 1.0), Vector3(0, 0.4, 1), 35.0, 3.0, 7.0, Vector3(0, -9.8, 0), 0.3, true)
+	sparks.position = Vector3(0, 0.03, 0.1)
+	lean_root.add_child(sparks)
 
 	# --- Labels -------------------------------------------------------------
 	bubble = Label3D.new()
-	bubble.position = Vector3(0, 2.35, 0)
+	bubble.position = Vector3(0, 2.5, 0)
 	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	bubble.no_depth_test = true
 	bubble.fixed_size = true
@@ -187,13 +262,13 @@ func setup(cfg: Dictionary) -> void:
 	if cfg.has("name"):
 		name_tag = Label3D.new()
 		name_tag.text = str(cfg["name"])
-		name_tag.position = Vector3(0, 1.95, 0)
+		name_tag.position = Vector3(0, 2.1, 0)
 		name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		name_tag.fixed_size = true
 		name_tag.pixel_size = 0.0016
 		name_tag.font_size = 26
 		name_tag.outline_size = 10
-		name_tag.modulate = cfg.get("tag", Color(1, 1, 1))
+		name_tag.modulate = tag_color
 		name_tag.outline_modulate = Color(0.08, 0.02, 0.12)
 		add_child(name_tag)
 
@@ -219,6 +294,13 @@ func _build_hair(style: String, mat: Material) -> void:
 			for i in 7:
 				var a := (i - 3) * 0.32
 				_part(spike, mat, torso_root, Vector3(sin(a) * 0.09, 0.93, 0.05 + abs(a) * 0.02), Vector3(0.5, 0, -a * 0.9))
+		"mohawk":
+			var fin := CylinderMesh.new()
+			fin.top_radius = 0.0
+			fin.bottom_radius = 0.06
+			fin.height = 0.24
+			for i in 5:
+				_part(fin, mat, torso_root, Vector3(0, 0.95, -0.08 + i * 0.06), Vector3(0.25 + i * 0.12, 0, 0))
 		"twin":
 			var cap := SphereMesh.new()
 			cap.radius = 0.17
@@ -229,6 +311,20 @@ func _build_hair(style: String, mat: Material) -> void:
 			bun.height = 0.18
 			for side: float in [-1.0, 1.0]:
 				_part(bun, mat, torso_root, Vector3(0.14 * side, 0.95, 0.04), Vector3.ZERO)
+		"beanie":
+			var hat := SphereMesh.new()
+			hat.radius = 0.17
+			hat.height = 0.24
+			_part(hat, mat, torso_root, Vector3(0, 0.86, 0.01), Vector3.ZERO)
+			var bobble := SphereMesh.new()
+			bobble.radius = 0.05
+			bobble.height = 0.1
+			_part(bobble, mat, torso_root, Vector3(0, 1.0, 0.03), Vector3.ZERO)
+		"buzz":
+			var cut := SphereMesh.new()
+			cut.radius = 0.158
+			cut.height = 0.25
+			_part(cut, mat, torso_root, Vector3(0, 0.82, 0.01), Vector3.ZERO)
 		_:
 			var bob := SphereMesh.new()
 			bob.radius = 0.18
@@ -237,7 +333,7 @@ func _build_hair(style: String, mat: Material) -> void:
 
 
 ## speed m/s, rpm pedal cadence, turn_lean radians, wobble 0..1+, flail 0..1
-func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: float, flail: float) -> void:
+func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: float, flail: float, boosting := false) -> void:
 	t += delta
 	wheel_angle -= speed / WHEEL_R * delta
 	wheel_pivot.rotation.x = wheel_angle
@@ -251,7 +347,6 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 	lean_root.rotation.x = lerp(lean_root.rotation.x, pitch * 0.5, 1.0 - exp(-delta * 6.0))
 	torso_root.rotation.x = lerp(torso_root.rotation.x, pitch, 1.0 - exp(-delta * 6.0))
 
-	# Unicyclists ride with arms out for balance; flail when wobbling.
 	var base_out := 0.9 + wobble * 0.3
 	arm_l.rotation.z = -base_out - sin(t * 13.0) * flail * 0.9 - sin(t * 2.0) * 0.08
 	arm_r.rotation.z = base_out + sin(t * 11.0 + 1.0) * flail * 0.9 + sin(t * 2.3) * 0.08
@@ -259,6 +354,16 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 	arm_r.rotation.x = -0.2 - sin(t * 8.0) * flail * 0.5
 
 	_update_legs()
+
+	# Effects
+	var spraying := wet > 0.01 and speed > 1.5
+	spray.emitting = spraying
+	if spraying:
+		spray.amount_ratio = clampf(speed / 9.0, 0.15, 1.0) * wet
+	var sparking := (absf(turn_lean) > 0.16 and speed > 5.0) or flail > 0.5
+	sparks.emitting = sparking
+	for s in steam:
+		s.amount_ratio = 1.0 if boosting else 0.45
 
 	if bubble_time > 0.0:
 		bubble_time -= delta
@@ -276,8 +381,8 @@ func _update_legs() -> void:
 	var c := cos(crank_angle)
 	var s := sin(crank_angle)
 	var hub := Vector3(0, WHEEL_R, 0)
-	var pedal_l := hub + Vector3(-0.16, CRANK_LEN * c, CRANK_LEN * s)
-	var pedal_r := hub + Vector3(0.16, -CRANK_LEN * c, -CRANK_LEN * s)
+	var pedal_l := hub + Vector3(-0.17, CRANK_LEN * c, CRANK_LEN * s)
+	var pedal_r := hub + Vector3(0.17, -CRANK_LEN * c, -CRANK_LEN * s)
 	_leg(Vector3(-0.1, HIP_Y, 0.02), pedal_l, thigh_l, shin_l, shoe_l)
 	_leg(Vector3(0.1, HIP_Y, 0.02), pedal_r, thigh_r, shin_r, shoe_r)
 
@@ -311,6 +416,66 @@ func _part(mesh: Mesh, mat: Material, parent: Node3D, pos: Vector3, rot: Vector3
 	mi.rotation = rot
 	parent.add_child(mi)
 	return mi
+
+
+func _particles(amount: int, lifetime: float, size: float, color: Color, dir: Vector3, spread: float,
+		vmin: float, vmax: float, gravity: Vector3, grow: float, hdr := false) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = lifetime
+	p.local_coords = false
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = dir
+	pm.spread = spread
+	pm.initial_velocity_min = vmin
+	pm.initial_velocity_max = vmax
+	pm.gravity = gravity
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
+	var curve := Curve.new()
+	curve.max_value = maxf(grow, 1.0)
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(1.0, grow))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	var grad := Gradient.new()
+	grad.set_color(0, color)
+	grad.set_color(1, Color(color.r, color.g, color.b, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = soft_texture()
+	if hdr:
+		m.albedo_color = Color(3.0, 2.0, 1.2)
+	q.material = m
+	p.draw_pass_1 = q
+	return p
+
+
+static func soft_texture() -> Texture2D:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.gradient = g
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(1.0, 0.5)
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	return _soft_tex
 
 
 static func outline_material() -> ShaderMaterial:

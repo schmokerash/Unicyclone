@@ -14,7 +14,7 @@ signal pedal_changed(down: bool)
 const PINK := Color(1.0, 0.25, 0.6)
 const CYAN := Color(0.3, 0.95, 1.0)
 const YELLOW := Color(1.0, 0.85, 0.25)
-const INK := Color(0.08, 0.02, 0.14)
+const INK := Color(0.06, 0.03, 0.1)
 
 var theme_res: Theme
 var root: Control
@@ -25,6 +25,7 @@ var race: Control
 var results: Control
 
 # menu widgets
+var menu_sub: Label
 var sensor_status: Label
 var sensor_rpm: Label
 var device_box: VBoxContainer
@@ -32,18 +33,23 @@ var start_btn: Button
 var _device_sig := ""
 
 # race widgets
-var pos_label: Label
+var speed_fx: ColorRect
+var pos_big: Label
+var standings_box: VBoxContainer
+var _standings_sig := ""
 var lap_label: Label
 var time_label: Label
-var rpm_label: Label
-var speed_label: Label
-var flow_bar: ProgressBar
-var flow_fill: StyleBoxFlat
+var best_label: Label
+var dial: SpeedDial
+var boost_bar: ProgressBar
+var boost_fill: StyleBoxFlat
+var boost_label: Label
 var message_label: Label
 var countdown_label: Label
 var warning_label: Label
 var pedal_btn: Button
 var minimap: MiniMap
+var map_name: Label
 
 # results widgets
 var res_title: Label
@@ -109,12 +115,24 @@ func _btn_style(c: Color) -> StyleBoxFlat:
 	return s
 
 
+func _tag_style(c: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.skew = Vector2(0.3, 0)
+	s.content_margin_left = 14
+	s.content_margin_right = 18
+	s.content_margin_top = 1
+	s.content_margin_bottom = 1
+	return s
+
+
 func _label(text: String, size: int, color := Color.WHITE, outline := 8) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
@@ -219,9 +237,9 @@ func _build_menu() -> void:
 	var title := _label("UNICYCLONE", 64, YELLOW, 12)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := _label("SUNSET CITY GRAND PRIX  ·  3 LAPS", 24, CYAN, 6)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
+	menu_sub = _label("HARBOUR CITY  ·  DOCKSIDE RUN  ·  3 LAPS", 22, CYAN, 6)
+	menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(menu_sub)
 
 	start_btn = _button("START RACE", 40)
 	start_btn.pressed.connect(func(): start_pressed.emit(false))
@@ -230,8 +248,7 @@ func _build_menu() -> void:
 	test_btn.pressed.connect(func(): start_pressed.emit(true))
 	v.add_child(test_btn)
 
-	var sep := HSeparator.new()
-	v.add_child(sep)
+	v.add_child(HSeparator.new())
 	v.add_child(_label("CADENCE SENSOR", 26, PINK, 6))
 	sensor_status = _label("Not connected", 22)
 	sensor_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -250,6 +267,10 @@ func _build_menu() -> void:
 	device_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	device_box.add_theme_constant_override("separation", 8)
 	scroll.add_child(device_box)
+
+
+func set_menu_subtitle(text: String) -> void:
+	menu_sub.text = text
 
 
 func set_sensor(status_text: String, rpm: float, connected: bool, source: String) -> void:
@@ -291,99 +312,140 @@ func _build_race() -> void:
 	race.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(race)
 
-	# Top-left: position + lap
-	var tl := VBoxContainer.new()
-	tl.position = Vector2(28, 14)
-	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	race.add_child(tl)
-	pos_label = _label("4TH", 86, YELLOW, 14)
-	tl.add_child(pos_label)
-	lap_label = _label("LAP 1/3", 34, Color.WHITE, 8)
-	tl.add_child(lap_label)
+	# Speed streaks overlay (behind everything else)
+	speed_fx = ColorRect.new()
+	speed_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	speed_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://speedlines.gdshader")
+	speed_fx.material = sm
+	race.add_child(speed_fx)
 
-	# Top-centre: time
-	time_label = _label("0:00.0", 44, Color.WHITE, 10)
-	time_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	time_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	time_label.position.y = 16
-	race.add_child(time_label)
+	# Left: position + standings
+	var left := VBoxContainer.new()
+	left.position = Vector2(22, 10)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation", 2)
+	race.add_child(left)
+	var pos_row := HBoxContainer.new()
+	pos_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(pos_row)
+	pos_big = _label("4", 104, YELLOW, 16)
+	pos_row.add_child(pos_big)
+	var pos_col := VBoxContainer.new()
+	pos_col.alignment = BoxContainer.ALIGNMENT_END
+	pos_row.add_child(pos_col)
+	var of_lbl := _label("/8", 44, Color.WHITE, 10)
+	of_lbl.name = "Of"
+	pos_col.add_child(of_lbl)
+	var pos_word := PanelContainer.new()
+	pos_word.add_theme_stylebox_override("panel", _tag_style(Color(0.06, 0.04, 0.08, 0.85)))
+	pos_word.add_child(_label("POSITION", 18, Color.WHITE, 0))
+	pos_col.add_child(pos_word)
+	standings_box = VBoxContainer.new()
+	standings_box.add_theme_constant_override("separation", 3)
+	standings_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(standings_box)
+
+	# Top-right: lap, time, best
+	var tr := VBoxContainer.new()
+	tr.anchor_left = 1.0
+	tr.anchor_right = 1.0
+	tr.offset_left = -300
+	tr.offset_right = -22
+	tr.offset_top = 12
+	tr.alignment = BoxContainer.ALIGNMENT_BEGIN
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	race.add_child(tr)
+	lap_label = _label("LAP 1/3", 52, Color.WHITE, 12)
+	lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tr.add_child(lap_label)
+	var time_panel := PanelContainer.new()
+	time_panel.add_theme_stylebox_override("panel", _tag_style(Color(0.06, 0.04, 0.08, 0.85)))
+	time_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tr.add_child(time_panel)
+	time_label = _label("00:00.000", 34, Color.WHITE, 0)
+	time_panel.add_child(time_label)
+	var best_panel := PanelContainer.new()
+	best_panel.add_theme_stylebox_override("panel", _tag_style(Color(0.1, 0.3, 0.4, 0.9)))
+	best_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tr.add_child(best_panel)
+	best_label = _label("BEST  --:--.---", 22, CYAN, 0)
+	best_panel.add_child(best_label)
+	var quit := _button("✕", 22)
+	quit.size_flags_horizontal = Control.SIZE_SHRINK_END
+	quit.pressed.connect(func(): quit_pressed.emit())
+	tr.add_child(quit)
 
 	warning_label = _label("", 28, PINK, 8)
 	warning_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	warning_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	warning_label.position.y = 74
+	warning_label.position.y = 20
 	race.add_child(warning_label)
 
-	# Top-right: minimap + quit
+	# Bottom-left: round minimap + track name
 	minimap = MiniMap.new()
-	minimap.anchor_left = 1.0
-	minimap.anchor_right = 1.0
-	minimap.offset_left = -270
-	minimap.offset_right = -20
-	minimap.offset_top = 20
-	minimap.offset_bottom = 200
+	minimap.anchor_top = 1.0
+	minimap.anchor_bottom = 1.0
+	minimap.offset_left = 18
+	minimap.offset_right = 218
+	minimap.offset_top = -236
+	minimap.offset_bottom = -36
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	race.add_child(minimap)
-	var quit := _button("✕", 26)
-	quit.anchor_left = 1.0
-	quit.anchor_right = 1.0
-	quit.offset_left = -96
-	quit.offset_right = -20
-	quit.offset_top = 210
-	quit.offset_bottom = 262
-	quit.pressed.connect(func(): quit_pressed.emit())
-	race.add_child(quit)
+	map_name = _label("Dockside Run", 26, Color.WHITE, 8)
+	map_name.anchor_top = 1.0
+	map_name.anchor_bottom = 1.0
+	map_name.offset_left = 24
+	map_name.offset_top = -44
+	race.add_child(map_name)
 
-	# Bottom-left: cadence + speed
-	var bl := VBoxContainer.new()
-	bl.anchor_top = 1.0
-	bl.anchor_bottom = 1.0
-	bl.offset_left = 30
-	bl.offset_top = -190
-	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	race.add_child(bl)
-	var rpm_row := HBoxContainer.new()
-	bl.add_child(rpm_row)
-	rpm_label = _label("0", 96, CYAN, 14)
-	rpm_row.add_child(rpm_label)
-	var rpm_unit := _label(" RPM", 34, CYAN, 8)
-	rpm_unit.size_flags_vertical = Control.SIZE_SHRINK_END
-	rpm_row.add_child(rpm_unit)
-	speed_label = _label("0 KM/H", 34, Color.WHITE, 8)
-	bl.add_child(speed_label)
-
-	# Bottom-centre: flow meter
-	var fm := VBoxContainer.new()
-	fm.anchor_left = 0.5
-	fm.anchor_right = 0.5
-	fm.anchor_top = 1.0
-	fm.anchor_bottom = 1.0
-	fm.offset_left = -260
-	fm.offset_right = 260
-	fm.offset_top = -96
-	fm.offset_bottom = -24
-	fm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	race.add_child(fm)
-	var fl := _label("FLOW  ·  ride smooth to charge CYCLONE", 22, Color.WHITE, 6)
-	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fm.add_child(fl)
-	flow_bar = ProgressBar.new()
-	flow_bar.custom_minimum_size = Vector2(520, 30)
-	flow_bar.show_percentage = false
-	flow_bar.max_value = 100.0
+	# Bottom-right: speedometer + boost bar
+	dial = SpeedDial.new()
+	dial.anchor_left = 1.0
+	dial.anchor_right = 1.0
+	dial.anchor_top = 1.0
+	dial.anchor_bottom = 1.0
+	dial.offset_left = -258
+	dial.offset_right = -28
+	dial.offset_top = -300
+	dial.offset_bottom = -70
+	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	race.add_child(dial)
+	var bb := VBoxContainer.new()
+	bb.anchor_left = 1.0
+	bb.anchor_right = 1.0
+	bb.anchor_top = 1.0
+	bb.anchor_bottom = 1.0
+	bb.offset_left = -330
+	bb.offset_right = -28
+	bb.offset_top = -72
+	bb.offset_bottom = -14
+	bb.add_theme_constant_override("separation", 0)
+	bb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	race.add_child(bb)
+	var bl := PanelContainer.new()
+	bl.add_theme_stylebox_override("panel", _tag_style(Color(0.06, 0.04, 0.08, 0.85)))
+	bl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bb.add_child(bl)
+	boost_label = _label("BOOST", 22, CYAN, 0)
+	bl.add_child(boost_label)
+	boost_bar = ProgressBar.new()
+	boost_bar.custom_minimum_size = Vector2(300, 26)
+	boost_bar.show_percentage = false
+	boost_bar.max_value = 100.0
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.08, 0.03, 0.14, 0.85)
-	bg.border_color = INK
+	bg.bg_color = Color(0.06, 0.04, 0.1, 0.88)
+	bg.border_color = Color(0.9, 0.9, 0.95)
 	bg.set_border_width_all(3)
-	bg.skew = Vector2(0.3, 0)
-	flow_fill = StyleBoxFlat.new()
-	flow_fill.bg_color = CYAN
-	flow_fill.skew = Vector2(0.3, 0)
-	flow_bar.add_theme_stylebox_override("background", bg)
-	flow_bar.add_theme_stylebox_override("fill", flow_fill)
-	fm.add_child(flow_bar)
+	bg.skew = Vector2(0.35, 0)
+	boost_fill = StyleBoxFlat.new()
+	boost_fill.bg_color = CYAN
+	boost_fill.skew = Vector2(0.35, 0)
+	boost_bar.add_theme_stylebox_override("background", bg)
+	boost_bar.add_theme_stylebox_override("fill", boost_fill)
+	bb.add_child(boost_bar)
 
 	# Centre: messages + countdown
 	message_label = _label("", 72, YELLOW, 16)
@@ -391,7 +453,7 @@ func _build_race() -> void:
 	message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	message_label.grow_vertical = Control.GROW_DIRECTION_BOTH
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.position.y -= 120
+	message_label.position.y -= 130
 	race.add_child(message_label)
 	countdown_label = _label("", 180, YELLOW, 22)
 	countdown_label.set_anchors_preset(Control.PRESET_CENTER)
@@ -400,45 +462,87 @@ func _build_race() -> void:
 	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	race.add_child(countdown_label)
 
-	# Bottom-right: pedal button for test mode
-	pedal_btn = _button("HOLD\nTO PEDAL", 34)
+	# Test-mode pedal button (right, middle)
+	pedal_btn = _button("HOLD\nTO PEDAL", 30)
 	pedal_btn.anchor_left = 1.0
 	pedal_btn.anchor_right = 1.0
-	pedal_btn.anchor_top = 1.0
-	pedal_btn.anchor_bottom = 1.0
-	pedal_btn.offset_left = -270
+	pedal_btn.anchor_top = 0.5
+	pedal_btn.anchor_bottom = 0.5
+	pedal_btn.offset_left = -250
 	pedal_btn.offset_right = -30
-	pedal_btn.offset_top = -210
-	pedal_btn.offset_bottom = -30
+	pedal_btn.offset_top = -120
+	pedal_btn.offset_bottom = 20
+	pedal_btn.modulate.a = 0.85
 	pedal_btn.button_down.connect(func(): pedal_changed.emit(true))
 	pedal_btn.button_up.connect(func(): pedal_changed.emit(false))
 	race.add_child(pedal_btn)
 
 
-func begin_race(test_mode: bool, track_points: PackedVector2Array) -> void:
+func begin_race(test_mode: bool, track_points: PackedVector2Array, track_label: String, racer_count: int) -> void:
 	pedal_btn.visible = test_mode
 	message_label.text = ""
 	countdown_label.text = ""
 	warning_label.text = ""
-	minimap.set_track(track_points)
+	map_name.text = track_label
+	_standings_sig = ""
+	var of_lbl: Label = race.find_child("Of", true, false)
+	of_lbl.text = "/%d" % racer_count
 	show_screen("race")
+	minimap.set_track.call_deferred(track_points)
 
 
-func update_race(pos: int, total: int, lap: int, laps: int, time_s: float, rpm: float, kmh: float, flow: float, boosting: bool) -> void:
-	pos_label.text = "%s" % ordinal(pos)
-	pos_label.add_theme_font_size_override("font_size", 86)
-	var lap_shown := mini(lap, laps)
-	lap_label.text = "LAP %d/%d   ·   %d RACERS" % [lap_shown, laps, total]
-	time_label.text = format_time(time_s)
-	rpm_label.text = "%d" % roundi(rpm)
-	speed_label.text = "%d KM/H" % roundi(kmh)
-	flow_bar.value = flow
+func update_race(pos: int, lap: int, laps: int, time_s: float, best_lap: float, rpm: float, kmh: float,
+		flow: float, boosting: bool, order_names: Array, order_colors: Array) -> void:
+	pos_big.text = str(pos)
+	lap_label.text = "LAP %d/%d" % [mini(lap, laps), laps]
+	time_label.text = format_time_ms(time_s)
+	best_label.text = "BEST  " + (format_time_ms(best_lap) if best_lap > 0.0 else "--:--.---")
+	dial.value = kmh
+	dial.rpm = rpm
+	dial.boost = boosting
+	dial.queue_redraw()
+	boost_bar.value = flow
 	if boosting:
-		flow_fill.bg_color = YELLOW
+		boost_fill.bg_color = YELLOW
+		boost_label.text = "CYCLONE!"
 	elif flow < 25.0:
-		flow_fill.bg_color = PINK
+		boost_fill.bg_color = PINK
+		boost_label.text = "STEADY!"
 	else:
-		flow_fill.bg_color = CYAN
+		boost_fill.bg_color = CYAN
+		boost_label.text = "BOOST"
+	_set_standings(order_names, order_colors)
+
+
+func _set_standings(names: Array, colors: Array) -> void:
+	var sig := ",".join(PackedStringArray(names))
+	if sig == _standings_sig:
+		return
+	_standings_sig = sig
+	for c in standings_box.get_children():
+		c.queue_free()
+	for i in names.size():
+		var nm: String = names[i]
+		var is_you := nm == "YOU"
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _tag_style(YELLOW if is_you else Color(0.06, 0.04, 0.08, 0.78)))
+		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row.custom_minimum_size = Vector2(178, 0)
+		var h := HBoxContainer.new()
+		row.add_child(h)
+		var num := _label("%d" % (i + 1), 22, INK if is_you else Color.WHITE, 0)
+		num.custom_minimum_size = Vector2(30, 0)
+		h.add_child(num)
+		var col: Color = colors[i]
+		h.add_child(_label(nm, 22, INK if is_you else col, 0))
+		standings_box.add_child(row)
+
+
+func set_speed_fx(intensity: float) -> void:
+	var sm: ShaderMaterial = speed_fx.material
+	sm.set_shader_parameter("intensity", intensity)
+	var vs := speed_fx.get_viewport_rect().size
+	sm.set_shader_parameter("aspect", Vector2(vs.x / maxf(vs.y, 1.0), 1.0))
 
 
 func set_warning(text: String) -> void:
@@ -473,35 +577,35 @@ func _build_results() -> void:
 	results.add_child(dim)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style(0.88))
-	panel.anchor_left = 0.12
-	panel.anchor_right = 0.88
-	panel.anchor_top = 0.07
-	panel.anchor_bottom = 0.93
+	panel.anchor_left = 0.1
+	panel.anchor_right = 0.9
+	panel.anchor_top = 0.05
+	panel.anchor_bottom = 0.95
 	results.add_child(panel)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	panel.add_child(v)
-	res_title = _label("1ST PLACE!", 80, YELLOW, 14)
+	res_title = _label("1ST PLACE!", 72, YELLOW, 14)
 	res_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(res_title)
 	var h := HBoxContainer.new()
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_theme_constant_override("separation", 40)
 	v.add_child(h)
-	res_stats = _label("", 28, Color.WHITE, 6)
+	res_stats = _label("", 26, Color.WHITE, 6)
 	res_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(res_stats)
-	res_table = _label("", 28, CYAN, 6)
+	res_table = _label("", 24, CYAN, 6)
 	res_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(res_table)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 40)
 	v.add_child(buttons)
-	var again := _button("RACE AGAIN", 36)
+	var again := _button("RACE AGAIN", 34)
 	again.pressed.connect(func(): again_pressed.emit())
 	buttons.add_child(again)
-	var back := _button("MENU", 36)
+	var back := _button("MENU", 34)
 	back.pressed.connect(func(): menu_pressed.emit())
 	buttons.add_child(back)
 
@@ -511,7 +615,7 @@ func show_results(data: Dictionary) -> void:
 	res_title.text = "%s PLACE!" % ordinal(pos)
 	res_title.add_theme_color_override("font_color", YELLOW if pos == 1 else (CYAN if pos <= 3 else PINK))
 	res_stats.text = "TIME        %s\nBEST LAP   %s\nAVG CADENCE   %d RPM\nMAX CADENCE   %d RPM\nDISTANCE   %.2f KM\nCYCLONES   %d\nWOBBLES   %d" % [
-		format_time(data.get("time", 0.0)), format_time(data.get("best_lap", 0.0)),
+		format_time_ms(data.get("time", 0.0)), format_time_ms(data.get("best_lap", 0.0)),
 		roundi(data.get("avg_rpm", 0.0)), roundi(data.get("max_rpm", 0.0)),
 		float(data.get("distance", 0.0)) / 1000.0, int(data.get("cyclones", 0)), int(data.get("wobbles", 0)),
 	]
@@ -545,6 +649,47 @@ static func format_time(t: float) -> String:
 	return "%d:%04.1f" % [m, s]
 
 
+static func format_time_ms(t: float) -> String:
+	var m := int(t) / 60
+	var s := fmod(t, 60.0)
+	return "%02d:%06.3f" % [m, s]
+
+
+class SpeedDial extends Control:
+	var value := 0.0
+	var max_value := 160.0
+	var rpm := 0.0
+	var boost := false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 8.0
+		var a0 := deg_to_rad(135.0)
+		var a1 := deg_to_rad(405.0)
+		draw_circle(c, r + 6.0, Color(0.05, 0.03, 0.08, 0.88))
+		draw_arc(c, r + 6.0, 0.0, TAU, 64, Color(0.9, 0.9, 0.95), 3.0)
+		draw_arc(c, r - 6.0, a0, a1, 64, Color(0.25, 0.25, 0.3), 12.0)
+		var f := clampf(value / max_value, 0.0, 1.0)
+		var col := Color(1.0, 0.85, 0.25) if boost else Color(0.3, 0.95, 1.0)
+		if f > 0.001:
+			draw_arc(c, r - 6.0, a0, a0 + (a1 - a0) * f, 64, col, 12.0)
+		for i in 9:
+			var a := a0 + (a1 - a0) * float(i) / 8.0
+			var dir := Vector2(cos(a), sin(a))
+			draw_line(c + dir * (r - 26.0), c + dir * (r - 16.0), Color.WHITE, 3.0)
+		var na := a0 + (a1 - a0) * f
+		var nd := Vector2(cos(na), sin(na))
+		draw_line(c, c + nd * (r - 24.0), Color(1.0, 0.25, 0.6), 4.0)
+		draw_circle(c, 7.0, Color(1.0, 0.25, 0.6))
+		var font := get_theme_font("font", "Label")
+		var w := r * 2.0
+		var big := "%d" % roundi(value)
+		draw_string_outline(font, Vector2(c.x - r, c.y + 38.0), big, HORIZONTAL_ALIGNMENT_CENTER, w, 60, 10, Color(0.06, 0.03, 0.1))
+		draw_string(font, Vector2(c.x - r, c.y + 38.0), big, HORIZONTAL_ALIGNMENT_CENTER, w, 60, Color.WHITE)
+		draw_string(font, Vector2(c.x - r, c.y + 64.0), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(0.8, 0.85, 0.9))
+		draw_string(font, Vector2(c.x - r, c.y - 22.0), "%d RPM" % roundi(rpm), HORIZONTAL_ALIGNMENT_CENTER, w, 22, col)
+
+
 class MiniMap extends Control:
 	var pts := PackedVector2Array()
 	var dots: Array = []   # [{pos: Vector2 (world xz), color: Color, size: float}]
@@ -558,11 +703,11 @@ class MiniMap extends Control:
 		for p in world_pts:
 			lo = Vector2(min(lo.x, p.x), min(lo.y, p.y))
 			hi = Vector2(max(hi.x, p.x), max(hi.y, p.y))
-		var area := size - Vector2(16, 16)
+		var area := size * 0.72
 		var ext := hi - lo
 		_scale = min(area.x / max(ext.x, 1.0), area.y / max(ext.y, 1.0))
 		_min = lo
-		_offset = Vector2(8, 8) + (area - ext * _scale) * 0.5
+		_offset = (size - ext * _scale) * 0.5
 		pts = PackedVector2Array()
 		for i in range(0, world_pts.size(), 4):
 			pts.append(to_map(world_pts[i]))
@@ -574,13 +719,16 @@ class MiniMap extends Control:
 		return _offset + (p - _min) * _scale
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.03, 0.12, 0.55))
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		draw_circle(c, r, Color(0.05, 0.03, 0.08, 0.7))
+		draw_arc(c, r - 1.5, 0.0, TAU, 64, Color(0.9, 0.9, 0.95), 3.0)
 		if pts.size() > 1:
-			draw_polyline(pts, Color(0.08, 0.02, 0.14), 9.0)
-			draw_polyline(pts, Color(1.0, 0.85, 0.9), 4.0)
+			draw_polyline(pts, Color(0.06, 0.03, 0.1), 9.0)
+			draw_polyline(pts, Color(0.95, 0.95, 0.95), 4.0)
 		for d in dots:
 			var dd: Dictionary = d
-			draw_circle(to_map(dd["pos"]), float(dd["size"]) + 2.0, Color(0.08, 0.02, 0.14))
+			draw_circle(to_map(dd["pos"]), float(dd["size"]) + 2.0, Color(0.06, 0.03, 0.1))
 			draw_circle(to_map(dd["pos"]), float(dd["size"]), dd["color"])
 
 	func set_dots(new_dots: Array) -> void:

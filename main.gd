@@ -1,55 +1,93 @@
 extends Node3D
 
-## Unicyclone — single-race prototype. Cadence (BLE sensor or test mode) drives a unicycle
-## around a 1986 sunset city circuit against three rivals.
+## Unicyclone — Harbour City, Dockside Run. Cadence (BLE sensor or test mode) drives a
+## steampunk mech unicycle around the docks against seven rivals.
 
 const LAPS := 3
 const GEAR := 2.6                 # fictional geared hub: wheel turns per pedal turn
-const WHEEL_R := 0.37
+const WHEEL_R := 0.42
 const MAX_RPM := 140.0
+const MECH_SPEED := 3.4           # display multiplier: 85 rpm reads ~105 km/h
 const FLOW_GRACE := 6.0           # seconds at the start with no flow drain
 const FLOW_SMOOTH_LIMIT := 16.0   # rpm/s change that still counts as "smooth"
 
 enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS }
 
+const PLAYER_CFG := {
+	"frame": Color(0.82, 0.62, 0.26), "accent": Color(0.55, 0.22, 0.14),
+	"jacket": Color(0.86, 0.16, 0.16), "pants": Color(0.16, 0.44, 0.54),
+	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING",
+}
+
 const RIVALS := [
 	{
-		"name": "SPIKE", "base_rpm": 86.0, "lane": -2.5, "grid": -2.0,
-		"frame": Color(0.95, 0.8, 0.15), "jacket": Color(0.13, 0.13, 0.16), "pants": Color(0.2, 0.2, 0.26),
-		"hair": Color(0.6, 0.95, 0.2), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.3),
+		"name": "JETT", "base_rpm": 87.0, "plate": "1",
+		"frame": Color(0.78, 0.72, 0.55), "accent": Color(0.75, 0.15, 0.15), "jacket": Color(0.1, 0.1, 0.12),
+		"pants": Color(0.2, 0.2, 0.25), "hair": Color(0.92, 0.92, 0.95), "hair_style": "bob", "tag": Color(0.92, 0.92, 1.0),
 		"lines": {
-			"start": ["Try not to fall off, rookie.", "Small wheel, smaller chances."],
-			"passes_you": ["See ya! Wouldn't wanna be ya!", "Out of my lane, slowpoke!"],
-			"you_pass": ["Lucky line. Won't happen twice.", "Enjoy it while it lasts."],
-			"wobble": ["Ha! Training wheels sold separately!", "Nice wobble. Very artistic."],
-			"final": ["Last lap. Last chance. Last place?"],
+			"start": ["Front row's mine. Always."], "passes_you": ["Keep up, rookie."],
+			"you_pass": ["...Cute."], "wobble": ["Gravity's undefeated."], "final": ["See you at the podium. From the top."],
 		},
 	},
 	{
-		"name": "MOMO", "base_rpm": 80.0, "lane": 2.5, "grid": -2.0,
-		"frame": Color(1.0, 0.45, 0.7), "jacket": Color(0.62, 0.42, 0.88), "pants": Color(0.95, 0.9, 0.95),
-		"hair": Color(1.0, 0.52, 0.78), "hair_style": "twin", "tag": Color(1.0, 0.6, 0.85),
+		"name": "KNUCKS", "base_rpm": 86.0, "plate": "2",
+		"frame": Color(0.7, 0.55, 0.25), "accent": Color(0.2, 0.2, 0.2), "jacket": Color(0.3, 0.42, 0.22),
+		"pants": Color(0.28, 0.25, 0.2), "hair": Color(0.95, 0.82, 0.3), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.35),
 		"lines": {
-			"start": ["Good luck! Ride safe!", "Let's all have fun out there!"],
-			"passes_you": ["Sorry! Coming through!", "Excuse me, pardon me!"],
-			"you_pass": ["Wow, nice line!", "Go go go! You've got this!"],
-			"wobble": ["Oh no, are you okay?!", "Deep breaths! Smooth pedals!"],
-			"final": ["Final lap! Let's go!"],
+			"start": ["You're eating MY dust today!"], "passes_you": ["Out the way!", "Coming through, slowpoke!"],
+			"you_pass": ["HEY! That's my line!"], "wobble": ["HAHA! Wobble wobble!"], "final": ["Final lap! Full steam!"],
 		},
 	},
 	{
-		"name": "ROOK", "base_rpm": 83.0, "lane": -2.5, "grid": -6.0,
-		"frame": Color(0.75, 0.78, 0.84), "jacket": Color(0.1, 0.55, 0.6), "pants": Color(0.15, 0.18, 0.25),
-		"hair": Color(0.18, 0.22, 0.45), "hair_style": "bob", "tag": Color(0.4, 0.9, 0.95),
+		"name": "PIXIE", "base_rpm": 84.0, "plate": "13",
+		"frame": Color(0.8, 0.45, 0.4), "accent": Color(0.95, 0.35, 0.6), "jacket": Color(0.12, 0.1, 0.14),
+		"pants": Color(0.85, 0.4, 0.6), "hair": Color(1.0, 0.5, 0.75), "hair_style": "twin", "tag": Color(1.0, 0.55, 0.8),
 		"lines": {
-			"start": ["...", "Hm."],
-			"passes_you": ["Efficient.", "Excuse me."],
-			"you_pass": ["Noted.", "Interesting."],
-			"wobble": ["Balance is a choice.", "Physics wins again."],
-			"final": ["One more."],
+			"start": ["No rules, just roads!"], "passes_you": ["Bye-eee!"],
+			"you_pass": ["Ooh, sneaky!"], "wobble": ["Puddle got ya?"], "final": ["Last lap, make it weird!"],
+		},
+	},
+	{
+		"name": "DIESEL", "base_rpm": 81.0, "plate": "8",
+		"frame": Color(0.5, 0.4, 0.3), "accent": Color(0.85, 0.5, 0.15), "jacket": Color(0.45, 0.28, 0.16),
+		"pants": Color(0.2, 0.22, 0.3), "hair": Color(0.15, 0.12, 0.1), "hair_style": "buzz", "tag": Color(1.0, 0.65, 0.3),
+		"lines": {
+			"start": ["Hmph. Don't scratch my boiler."], "passes_you": ["Make way."],
+			"you_pass": ["...Not bad, kid."], "wobble": ["Grip the seat, not your nerves."], "final": ["Pressure's up."],
+		},
+	},
+	{
+		"name": "MIKA", "base_rpm": 83.0, "plate": "5",
+		"frame": Color(0.75, 0.7, 0.6), "accent": Color(0.3, 0.75, 0.8), "jacket": Color(0.15, 0.55, 0.6),
+		"pants": Color(0.9, 0.9, 0.92), "hair": Color(0.6, 0.35, 0.85), "hair_style": "puffy", "tag": Color(0.5, 0.95, 1.0),
+		"lines": {
+			"start": ["Good luck everyone!"], "passes_you": ["Sorry! Passing on your left!"],
+			"you_pass": ["Great line!"], "wobble": ["Oh! Are you okay?"], "final": ["Final lap, let's go!"],
+		},
+	},
+	{
+		"name": "BEAN", "base_rpm": 77.0, "plate": "99",
+		"frame": Color(0.65, 0.6, 0.45), "accent": Color(0.4, 0.6, 0.25), "jacket": Color(0.95, 0.8, 0.25),
+		"pants": Color(0.3, 0.35, 0.6), "hair": Color(0.95, 0.5, 0.15), "hair_style": "beanie", "tag": Color(1.0, 0.9, 0.35),
+		"lines": {
+			"start": ["Is it supposed to hiss like that?"], "passes_you": ["Wait, I'm winning?!"],
+			"you_pass": ["Aw, beans."], "wobble": ["Me too! Me too!"], "final": ["Is it over yet?!"],
+		},
+	},
+	{
+		"name": "RAZ", "base_rpm": 85.0, "plate": "7",
+		"frame": Color(0.55, 0.5, 0.55), "accent": Color(0.95, 0.75, 0.2), "jacket": Color(0.8, 0.12, 0.15),
+		"pants": Color(0.12, 0.12, 0.14), "hair": Color(0.2, 0.45, 0.95), "hair_style": "mohawk", "tag": Color(0.45, 0.65, 1.0),
+		"lines": {
+			"start": ["Hope your mech's insured."], "passes_you": ["Too slow! Too SLOW!"],
+			"you_pass": ["Enjoy it. It won't last."], "wobble": ["Ha! Wobble-cycle!"], "final": ["Last lap, last chance!"],
 		},
 	},
 ]
+
+# Grid slots (distance behind the line, lane). Player starts in slot PLAYER_SLOT.
+const GRID := [[-2.0, -2.5], [-2.0, 2.5], [-6.0, -2.5], [-6.0, 2.5], [-10.0, -2.5], [-10.0, 2.5], [-14.0, -2.5], [-14.0, 2.5]]
+const PLAYER_SLOT := 5
 
 
 class Racer:
@@ -78,7 +116,6 @@ var cadence: CadenceSource
 var track: Track
 var hud: Hud
 var camera: Camera3D
-var sun: DirectionalLight3D
 
 var racers: Array[Racer] = []
 var player: Racer
@@ -109,10 +146,10 @@ func _ready() -> void:
 	DisplayServer.screen_set_keep_on(true)
 	_autotest = "--autotest" in OS.get_cmdline_user_args()
 
-	_build_environment()
-	track = Track.new()
+	track = HarbourTrack.new()
 	add_child(track)
 	track.build()
+	track.setup_environment(self)
 
 	camera = Camera3D.new()
 	camera.far = 1800.0
@@ -148,46 +185,7 @@ func _ready() -> void:
 	_go_menu()
 
 
-# ---------------------------------------------------------------- world
-
-func _build_environment() -> void:
-	var env := Environment.new()
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.2, 0.58)
-	sky_mat.sky_horizon_color = Color(1.0, 0.56, 0.5)
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_horizon_color = Color(1.0, 0.56, 0.5)
-	sky_mat.ground_bottom_color = Color(0.2, 0.12, 0.28)
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.08
-	sky.sky_material = sky_mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
-	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.06
-	env.glow_hdr_threshold = 1.0
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.88, 0.5, 0.58)
-	env.fog_density = 0.0028
-	env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.72, 0.55)
-	sun.light_energy = 1.25
-	sun.rotation = Vector3(deg_to_rad(-14.0), deg_to_rad(35.0), 0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 70.0
-	add_child(sun)
-
+# ---------------------------------------------------------------- setup
 
 func _create_racers() -> void:
 	player = Racer.new()
@@ -195,10 +193,9 @@ func _create_racers() -> void:
 	player.is_player = true
 	player.model = Rider.new()
 	add_child(player.model)
-	player.model.setup({
-		"frame": Color(0.88, 0.66, 0.24), "jacket": Color(0.86, 0.16, 0.16), "pants": Color(0.14, 0.46, 0.56),
-		"hair": Color(0.42, 0.22, 0.1), "hair_style": "puffy",
-	})
+	player.model.setup(PLAYER_CFG)
+	player.model.tag_color = Hud.YELLOW
+	player.model.wet = track.wet
 	racers.append(player)
 	for cfg in RIVALS:
 		var r := Racer.new()
@@ -208,17 +205,23 @@ func _create_racers() -> void:
 		r.model = Rider.new()
 		add_child(r.model)
 		r.model.setup(cfg)
+		r.model.wet = track.wet
 		racers.append(r)
 
 
 func _place_racers_on_grid() -> void:
-	player.dist = -6.0
-	player.lane = 2.5
-	for i in RIVALS.size():
-		var r: Racer = racers[i + 1]
-		r.dist = RIVALS[i]["grid"]
-		r.lane = RIVALS[i]["lane"]
+	var slot := 0
 	for r in racers:
+		var g: Array
+		if r.is_player:
+			g = GRID[PLAYER_SLOT]
+		else:
+			if slot == PLAYER_SLOT:
+				slot += 1
+			g = GRID[slot]
+			slot += 1
+		r.dist = g[0]
+		r.lane = g[1]
 		r.lane_target = r.lane
 		r.speed = 0.0
 		r.rpm = 0.0
@@ -264,7 +267,8 @@ func _on_start(sim: bool) -> void:
 	wobbles = 0
 	_ahead_of_player.clear()
 	state = State.COUNTDOWN
-	hud.begin_race(sim, track.map_points)
+	hud.begin_race(sim, track.map_points, track.track_name.capitalize(), racers.size())
+	hud.show_message("HARBOUR CITY\n%s" % track.track_name, Hud.CYAN, 1.6)
 
 
 func _process(delta: float) -> void:
@@ -280,13 +284,13 @@ func _process(delta: float) -> void:
 
 
 func _update_menu(delta: float) -> void:
-	_menu_t += delta
 	_update_camera_menu(delta)
 	hud.set_sensor(cadence.status_text(), cadence.cadence, cadence.is_connected_sensor(), cadence.source)
 	hud.set_devices(cadence.devices)
 
 
 func _update_camera_menu(delta: float) -> void:
+	_menu_t += delta
 	var a := _menu_t * 0.15
 	var target := track.pos_at(0.0) + Vector3(0, 1.5, 0)
 	camera.global_position = target + Vector3(cos(a) * 14.0, 5.0, sin(a) * 14.0)
@@ -301,14 +305,13 @@ func _update_countdown(delta: float) -> void:
 		if n >= 1:
 			hud.set_countdown(str(n))
 		if n == 3:
-			for i in range(1, racers.size()):
+			var talkers := [1, 2, 7]
+			for i in talkers:
 				var lines: Array = racers[i].lines["start"]
 				racers[i].model.say(lines[randi() % lines.size()], 2.6)
-	# riders idle on the grid, pedals turn if you pedal
 	for r in racers:
 		var rpm := cadence.cadence if r.is_player else 0.0
 		r.model.animate(delta, 0.0, rpm, 0.0, 0.15, 0.0)
-	# camera swings from the front of the grid round to the chase position
 	var k := clampf(1.0 - (countdown - 1.0) / 3.0, 0.0, 1.0)
 	var tr := track.transform_at(player.dist, player.lane)
 	var front := tr.origin - tr.basis.z * 6.0 + Vector3.UP * 1.8
@@ -334,7 +337,8 @@ func _update_race(delta: float) -> void:
 		max_rpm = maxf(max_rpm, cadence.cadence)
 
 	_update_flow(delta, rpm)
-	_update_player(delta, rpm)
+	player.rpm = rpm
+	_move_speed(player, rpm, delta)
 	for i in range(1, racers.size()):
 		_update_rival(racers[i], delta)
 	_resolve_lanes(delta)
@@ -362,19 +366,26 @@ func _update_race(delta: float) -> void:
 			flail = 1.0
 		var lean := clampf(track.curvature_at(r.dist) * r.speed * r.speed * 0.22, -0.45, 0.45)
 		r.model.transform = track.transform_at(r.dist, r.lane)
-		r.model.animate(delta, r.speed, r.rpm, lean, wob, flail)
+		r.model.animate(delta, r.speed, r.rpm, lean, wob, flail, r.boost_t > 0.0)
 		if r.talk_cooldown > 0.0:
 			r.talk_cooldown -= delta
 
 	_update_chase_camera(delta)
 
 	var lap := clampi(int(floor(player.dist / track.length)) + 1, 1, LAPS)
-	hud.update_race(pos, racers.size(), lap, LAPS, race_time if not player.finished else player.finish_time,
-		cadence.cadence, player.speed * 3.6, flow, player.boost_t > 0.0)
+	var names: Array = []
+	var cols: Array = []
+	for r: Racer in order:
+		names.append(r.name)
+		cols.append(r.model.tag_color)
+	var live_best := best_lap
+	hud.update_race(pos, lap, LAPS, race_time if not player.finished else player.finish_time, live_best,
+		cadence.cadence, player.speed * 3.6 * MECH_SPEED, flow, player.boost_t > 0.0, names, cols)
+	hud.set_speed_fx(clampf((player.speed - 6.0) / 6.0, 0.0, 1.0) + (0.4 if player.boost_t > 0.0 else 0.0))
 	var dots: Array = []
 	for r in racers:
 		var p := track.pos_at(r.dist)
-		dots.append({"pos": Vector2(p.x, p.z), "color": Hud.YELLOW if r.is_player else r.model.name_tag.modulate, "size": 7.0 if r.is_player else 5.0})
+		dots.append({"pos": Vector2(p.x, p.z), "color": Hud.YELLOW if r.is_player else r.model.tag_color, "size": 7.0 if r.is_player else 4.5})
 	hud.minimap.set_dots(dots)
 
 	if not test_mode and cadence.status != "connected":
@@ -398,7 +409,7 @@ func _update_race(delta: float) -> void:
 		for r in racers:
 			if not r.finished:
 				all_done = false
-		if finish_timer > 7.0 or (all_done and finish_timer > 3.0):
+		if finish_timer > 8.0 or (all_done and finish_timer > 3.0):
 			_show_results()
 
 
@@ -419,7 +430,7 @@ func _update_flow(delta: float, rpm: float) -> void:
 		player.stumble_t = 1.4
 		wobbles += 1
 		hud.show_message("WOBBLE!", Hud.PINK, 0.9)
-		_rival_comment("wobble", null)
+		_rival_comment("wobble")
 	elif flow >= 100.0:
 		flow = 50.0
 		player.boost_t = 3.0
@@ -445,11 +456,6 @@ func _move_speed(r: Racer, rpm: float, delta: float) -> void:
 	r.dist += r.speed * delta
 
 
-func _update_player(delta: float, rpm: float) -> void:
-	player.rpm = rpm
-	_move_speed(player, rpm, delta)
-
-
 func _update_rival(r: Racer, delta: float) -> void:
 	var gap := r.dist - player.dist
 	var rubber := clampf(-gap * 0.08, -12.0, 12.0)
@@ -472,7 +478,6 @@ func _resolve_lanes(delta: float) -> void:
 			if o == r:
 				continue
 			var gap := o.dist - r.dist
-			# r is closing on o from behind
 			if gap > 0.0 and gap < 4.0 and absf(o.lane - r.lane_target) < 1.8 and r.speed > o.speed:
 				r.lane_target = o.lane + (2.2 if o.lane <= 0.0 else -2.2)
 		r.lane_target = clampf(r.lane_target, -5.2, 5.2)
@@ -494,8 +499,9 @@ func _check_overtakes(order: Array) -> void:
 	var player_idx := order.find(player)
 	for i in range(1, racers.size()):
 		var r := racers[i]
-		var ahead := order.find(r) < player_idx
-		if _ahead_of_player.has(r.name) and race_time > 4.0:
+		var idx := order.find(r)
+		var ahead := idx < player_idx
+		if _ahead_of_player.has(r.name) and race_time > 4.0 and absi(idx - player_idx) <= 1:
 			var was: bool = _ahead_of_player[r.name]
 			if was and not ahead:
 				_say(r, "you_pass")
@@ -516,7 +522,7 @@ func _check_laps() -> void:
 		current_lap = lap
 		if lap == LAPS:
 			hud.show_message("FINAL LAP!", Hud.PINK, 1.4)
-			_rival_comment("final", null)
+			_rival_comment("final")
 		else:
 			hud.show_message("LAP %d  ·  %s" % [lap, Hud.format_time(lap_time)], Hud.CYAN, 1.4)
 
@@ -565,11 +571,10 @@ func _say(r: Racer, kind: String) -> void:
 		return
 	var lines: Array = r.lines[kind]
 	r.model.say(lines[randi() % lines.size()])
-	r.talk_cooldown = 7.0
+	r.talk_cooldown = 8.0
 
 
-func _rival_comment(kind: String, _who) -> void:
-	# The nearest rival to the player gets to comment.
+func _rival_comment(kind: String) -> void:
 	var best: Racer = null
 	var best_gap := 1e9
 	for i in range(1, racers.size()):
