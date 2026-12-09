@@ -28,3 +28,8 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 - `sakura_body.glb` + `sakura_wheel.glb`: the uploaded Sakura model reduced from 4M to ~200k triangles (Godot auto-LOD lightens distant bikes),
   kept whole (static tyre — the cut-out spinning tyre showed seams). Fit values live in GLB_MECHS in rider.gd.
 - Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.
+
+## Rival bikes (v0.8)
+bike_mono (Jett), bike_apoc (Knucks), bike_bunny (Pixie), bike_viking (Diesel), bike_koi (Mika):
+each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automatically
+(wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd. Raz and Bean still use the code-built mech.

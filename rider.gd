@@ -37,6 +37,41 @@ const GLB_MECHS := {
 		"crank": Vector3(0.0, 0.45, -0.2), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
 	},
+	"mono": {
+		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
+		"hub": Vector3(-0.151, -0.135, 0.000), "r_model": 0.791, "r": 0.567,
+		"hip": Vector3(0.000, 1.070, 0.249), "bars": Vector3(0.381, 1.214, 0.036),
+		"crank": Vector3(0.000, 0.511, -0.131), "crank_len": 0.08, "pedal_x": 0.280,
+		"exhaust": Vector3(0.000, 1.249, 0.788), "char_height": 1.75,
+	},
+	"apoc": {
+		"body": "res://bike_apoc.glb", "wheel": "", "yaw": -PI / 2,
+		"hub": Vector3(-0.121, -0.114, 0.000), "r_model": 0.838, "r": 0.617,
+		"hip": Vector3(0.000, 1.070, 0.221), "bars": Vector3(0.330, 1.213, 0.020),
+		"crank": Vector3(0.000, 0.555, -0.159), "crank_len": 0.08, "pedal_x": 0.280,
+		"exhaust": Vector3(0.000, 1.169, 0.767), "char_height": 1.75,
+	},
+	"bunny": {
+		"body": "res://bike_bunny.glb", "wheel": "", "yaw": -PI / 2,
+		"hub": Vector3(-0.183, -0.104, 0.000), "r_model": 0.828, "r": 0.606,
+		"hip": Vector3(0.000, 1.070, 0.186), "bars": Vector3(0.345, 1.145, 0.026),
+		"crank": Vector3(0.000, 0.546, -0.194), "crank_len": 0.08, "pedal_x": 0.280,
+		"exhaust": Vector3(0.000, 0.934, 0.825), "char_height": 1.75,
+	},
+	"viking": {
+		"body": "res://bike_viking.glb", "wheel": "", "yaw": PI,
+		"hub": Vector3(0.000, -0.156, 0.282), "r_model": 0.710, "r": 0.640,
+		"hip": Vector3(0.000, 1.070, 0.282), "bars": Vector3(0.388, 1.144, 0.133),
+		"crank": Vector3(0.000, 0.576, -0.098), "crank_len": 0.08, "pedal_x": 0.325,
+		"exhaust": Vector3(0.000, 1.417, 1.105), "char_height": 1.75,
+	},
+	"koi": {
+		"body": "res://bike_koi.glb", "wheel": "", "yaw": -PI / 2,
+		"hub": Vector3(-0.226, -0.320, 0.000), "r_model": 0.632, "r": 0.489,
+		"hip": Vector3(0.000, 1.070, 0.217), "bars": Vector3(0.353, 0.875, -0.044),
+		"crank": Vector3(0.000, 0.440, -0.163), "crank_len": 0.08, "pedal_x": 0.282,
+		"exhaust": Vector3(0.000, 1.393, 0.898), "char_height": 1.75,
+	},
 }
 
 # Code-built mech from the concept sheet
@@ -834,17 +869,18 @@ func _chassis_to_rider(p: Vector3) -> Vector3:
 func _build_glb_mech(md: Dictionary) -> void:
 	var s: float = float(md["r"]) / float(md["r_model"])
 	var hub_m: Vector3 = md["hub"]
-	var rot := Basis(Vector3.UP, -PI / 2)        # model faces -X -> rider faces -Z
+	var yaw: float = md.get("yaw", -PI / 2)       # turn the model so it faces -Z
+	var rot := Basis(Vector3.UP, yaw)
 	var body: Node3D = (load(md["body"]) as PackedScene).instantiate()
 	body.scale = Vector3.ONE * s
-	body.rotation = Vector3(0, -PI / 2, 0)
+	body.rotation = Vector3(0, yaw, 0)
 	body.position = Vector3(0, WHEEL_R, 0) - rot * (hub_m * s)
 	lean_root.add_child(body)
 	_toonify(body, 0.0)
 	if str(md["wheel"]) != "":
 		var wheel: Node3D = (load(md["wheel"]) as PackedScene).instantiate()
 		wheel.scale = Vector3.ONE * s
-		wheel.rotation = Vector3(0, -PI / 2, 0)
+		wheel.rotation = Vector3(0, yaw, 0)
 		wheel.position = -(rot * (hub_m * s))
 		wheel_pivot.add_child(wheel)
 		_toonify(wheel, 0.0)
