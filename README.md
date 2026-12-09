@@ -41,5 +41,5 @@ each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automati
 
 ## Seated rider models (v0.17)
 Characters generated already in a riding pose are mounted rigidly (no rig, no deformation).
-`knucks_seated.glb` (Knucks): ~39k tris, scale 0.724 m/unit (from head size vs his standing model),
-saddle contact point (0, -0.22, -0.15) in model units. Add more via SEATED in rider.gd + `"seated"` in the rider cfg.
+`knucks_seated.glb` (Knucks): ~37k tris, scale 0.747 m/unit (from head size vs his standing model),
+saddle contact point (0, -0.28, -0.30) in model units, shifted 7 cm back on the saddle. Add more via SEATED in rider.gd + `"seated"` in the rider cfg.

@@ -88,7 +88,7 @@ var bars := Vector3(0.17, 1.06, -0.08)
 ## unit = metres per model unit (from head size vs the standing model); contact = the point
 ## that rests on the saddle, in model units (model faces +Z).
 const SEATED := {
-	"knucks_seated": {"file": "res://knucks_seated.glb", "unit": 0.724, "contact": Vector3(0.0, -0.22, -0.15)},
+	"knucks_seated": {"file": "res://knucks_seated.glb", "unit": 0.747, "contact": Vector3(0.0, -0.28, -0.30), "shift": Vector3(0.0, 0.0, 0.07)},
 }
 var seated_model: Node3D
 
@@ -962,7 +962,7 @@ func _build_seated(sd: Dictionary) -> void:
 	var contact: Vector3 = sd["contact"]
 	seated_model.scale = Vector3.ONE * u
 	seated_model.rotation = Vector3(0, PI, 0)
-	var seat_point := Vector3(0, HIP_Y - 0.08, seat_z)   # saddle top
+	var seat_point := Vector3(0, HIP_Y - 0.08, seat_z) + (sd.get("shift", Vector3.ZERO) as Vector3)   # saddle top
 	seated_model.position = seat_point - Basis(Vector3.UP, PI) * (contact * u)
 	lean_root.add_child(seated_model)
 	_toonify(seated_model, 0.012)
