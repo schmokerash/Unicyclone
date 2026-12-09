@@ -49,3 +49,5 @@ saddle contact point (0, -0.28, -0.30) in model units, shifted 7 cm back on the 
 via GLB_MECHS ("rider_included": true). Sized so the seated rider reads the same height as the others.
 - Jett (v2 upload, no stray peg): tyre lightly rounded by pushing tyre vertices radially to a true
   circle (r = 0.597 model units) about the wheel centre (z 0.056, y -0.358). Same fix works for other models.
+- `diesel_combo.glb`: Diesel on the Viking as one model (~146k tris, 2K). Tyre lightly rounded
+  (r = 0.53 about z 0.21, y -0.42); sized 10% up so he reads as the big rider.
