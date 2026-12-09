@@ -4,11 +4,34 @@ extends Node3D
 ## A cel-shaded steampunk mech unicycle and teen rider built from primitives.
 ## Animated from speed + cadence, with road spray, corner sparks and exhaust steam.
 
-const WHEEL_R := 0.42
-const CRANK_LEN := 0.14
-const HIP_Y := 1.12
 const THIGH := 0.46
 const SHIN := 0.46
+
+# Generated-model assembly (chassis.glb / wheel.glb / rider.glb, see README)
+const CHASSIS_SCALE := 0.62
+const CHASSIS_HUB := Vector3(-0.075, -0.375, 0.0)   # wheel centre in chassis model units
+const CHASSIS_WHEEL_R := 0.55                        # wheel radius in chassis model units
+const CHASSIS_SEAT := Vector3(0.2, 0.4, 0.0)        # seat top in chassis model units
+const CHASSIS_BARS := Vector3(-0.2, 0.78, 0.28)     # handlebar grip in chassis model units
+const CHASSIS_EXHAUST := Vector3(0.82, 0.72, 0.0)
+const WHEEL_MODEL_R := 0.95
+const CHAR_HEIGHT := 1.65
+const CHAR_MODEL_HEIGHT := 1.9
+
+var WHEEL_R := 0.42
+var CRANK_LEN := 0.14
+var HIP_Y := 1.12
+var PEDAL_X := 0.17
+var mech_model := false
+var seat_z := 0.02
+var bars := Vector3(0.17, 1.06, -0.08)
+
+# Skinned hero character
+var hero: Node3D
+var skel: Skeleton3D
+var _b := {}            # bone name -> index
+var _rest := {}         # bone name -> rest head position (skeleton space)
+var exhaust_pos := Vector3.ZERO
 
 static var _outline: ShaderMaterial
 static var _soft_tex: GradientTexture2D
@@ -38,6 +61,9 @@ var wheel_angle := 0.0
 var crank_angle := 0.0
 var t := 0.0
 var bubble_time := 0.0
+var _speed := 0.0
+var _wobble := 0.0
+var _flail := 0.0
 
 
 func setup(cfg: Dictionary) -> void:
@@ -72,114 +98,130 @@ func setup(cfg: Dictionary) -> void:
 
 	lean_root = Node3D.new()
 	add_child(lean_root)
+	mech_model = bool(cfg.get("mech_model", true)) and ResourceLoader.exists("res://chassis.glb") and ResourceLoader.exists("res://wheel.glb")
+	if mech_model:
+		var cs := CHASSIS_SCALE
+		WHEEL_R = CHASSIS_WHEEL_R * cs
+		CRANK_LEN = 0.1
+		PEDAL_X = 0.2
+		var seat := _chassis_to_rider(CHASSIS_SEAT)
+		HIP_Y = seat.y + 0.06
+		seat_z = seat.z
+		var g := _chassis_to_rider(CHASSIS_BARS)
+		bars = Vector3(absf(g.x), g.y, g.z)
+		exhaust_pos = _chassis_to_rider(CHASSIS_EXHAUST)
 	var hub_pos := Vector3(0, WHEEL_R, 0)
 
-	# --- Wheel ---------------------------------------------------------
 	wheel_pivot = Node3D.new()
 	wheel_pivot.position = hub_pos
 	lean_root.add_child(wheel_pivot)
-	var tyre := TorusMesh.new()
-	tyre.inner_radius = WHEEL_R - 0.11
-	tyre.outer_radius = WHEEL_R
-	tyre.rings = 36
-	tyre.ring_segments = 10
-	_part(tyre, m_tyre, wheel_pivot, Vector3.ZERO, Vector3(0, 0, PI / 2))
-	var spoke := BoxMesh.new()
-	spoke.size = Vector3(0.03, (WHEEL_R - 0.1) * 2.0, 0.05)
-	for i in 3:
-		_part(spoke, m_metal, wheel_pivot, Vector3.ZERO, Vector3(i * PI / 3.0, 0, 0))
-
-	# --- Mech armour: hub covers, front/top plates, headlight, gauge --------
-	var disc := CylinderMesh.new()
-	disc.top_radius = WHEEL_R * 0.62
-	disc.bottom_radius = WHEEL_R * 0.66
-	disc.height = 0.04
-	disc.radial_segments = 20
-	for side: float in [-1.0, 1.0]:
-		_part(disc, m_frame, lean_root, hub_pos + Vector3(0.085 * side, 0, 0), Vector3(0, 0, PI / 2))
-	var rp := WHEEL_R + 0.07
-	var plate := BoxMesh.new()
-	plate.size = Vector3(0.3, 0.05, 0.25)
-	for k in 6:
-		var a := -0.25 + 2.25 * float(k) / 5.0
-		_part(plate, m_accent if k == 0 else m_frame, lean_root, hub_pos + Vector3(0, sin(a), -cos(a)) * rp, Vector3(a - PI / 2, 0, 0))
-	var nose := BoxMesh.new()
-	nose.size = Vector3(0.34, 0.07, 0.3)
-	_part(nose, m_accent, lean_root, hub_pos + Vector3(0, sin(0.25), -cos(0.25)) * (rp + 0.03), Vector3(0.25 - PI / 2, 0, 0))
-	var lamp := SphereMesh.new()
-	lamp.radius = 0.08
-	lamp.height = 0.12
-	_part(lamp, m_light, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.06)), Vector3.ZERO)
-	var lamp_ring := TorusMesh.new()
-	lamp_ring.inner_radius = 0.075
-	lamp_ring.outer_radius = 0.1
-	_part(lamp_ring, m_metal, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.05)), Vector3(PI / 2, 0, 0))
-	var gauge := CylinderMesh.new()
-	gauge.top_radius = 0.075
-	gauge.bottom_radius = 0.085
-	gauge.height = 0.04
-	var ga := 1.25
-	_part(gauge, m_gauge, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.04), Vector3(ga - PI / 2, 0, 0))
-	var needle := BoxMesh.new()
-	needle.size = Vector3(0.012, 0.012, 0.06)
-	_part(needle, m_accent, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.065), Vector3(ga - PI / 2, 0.6, 0))
-	if plate_text != "":
-		var pl := Label3D.new()
-		pl.text = plate_text
-		pl.font_size = 48
-		pl.pixel_size = 0.0035
-		pl.outline_size = 8
-		pl.modulate = Color(0.1, 0.08, 0.06)
-		pl.outline_modulate = Color(0.95, 0.9, 0.75)
-		pl.position = hub_pos + Vector3(0, -0.02, -(rp + 0.07))
-		pl.rotation = Vector3(0.2, PI, 0)
-		lean_root.add_child(pl)
-
-	# --- Engine block, coiled pipes, exhaust stacks -----------------------
-	var engine := BoxMesh.new()
-	engine.size = Vector3(0.2, 0.2, 0.22)
-	_part(engine, m_dark, lean_root, Vector3(0, HIP_Y - 0.2, 0.14), Vector3.ZERO)
-	var coil := TorusMesh.new()
-	coil.inner_radius = 0.055
-	coil.outer_radius = 0.08
-	for side: float in [-1.0, 1.0]:
-		_part(coil, m_frame, lean_root, Vector3(0.12 * side, HIP_Y - 0.24, 0.12), Vector3(0, 0, PI / 2))
-	var pipe := CylinderMesh.new()
-	pipe.top_radius = 0.045
-	pipe.bottom_radius = 0.035
-	pipe.height = 0.6
-	var cap := CylinderMesh.new()
-	cap.top_radius = 0.06
-	cap.bottom_radius = 0.05
-	cap.height = 0.07
-	var axis := Vector3(0, cos(0.7), sin(0.7))
-	for side: float in [-1.0, 1.0]:
-		var centre := Vector3(0.17 * side, WHEEL_R + 0.15, 0.28)
-		_part(pipe, m_metal, lean_root, centre, Vector3(0.7, 0, 0))
-		_part(cap, m_dark, lean_root, centre + axis * 0.31, Vector3(0.7, 0, 0))
-		var s := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 1, 0.3), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
-		s.position = centre + axis * 0.36
-		s.emitting = true
-		lean_root.add_child(s)
-		steam.append(s)
-
-	# --- Frame + seat ------------------------------------------------------
-	var post := BoxMesh.new()
-	post.size = Vector3(0.045, HIP_Y - 0.04 - WHEEL_R, 0.05)
-	for side: float in [-1.0, 1.0]:
-		_part(post, m_frame, lean_root, Vector3(0.1 * side, WHEEL_R + (HIP_Y - 0.04 - WHEEL_R) * 0.5, 0), Vector3.ZERO)
-	var seat := BoxMesh.new()
-	seat.size = Vector3(0.22, 0.08, 0.36)
-	_part(seat, m_tyre, lean_root, Vector3(0, HIP_Y - 0.04, 0.02), Vector3.ZERO)
-
-	# --- Cranks ---------------------------------------------------------------
 	crank_pivot = Node3D.new()
 	crank_pivot.position = hub_pos
 	lean_root.add_child(crank_pivot)
-	var arm := BoxMesh.new()
-	arm.size = Vector3(0.03, CRANK_LEN, 0.035)
-	_part(arm, m_metal, crank_pivot, Vector3(-0.14, CRANK_LEN / 2.0, 0), Vector3.ZERO)
-	_part(arm, m_metal, crank_pivot, Vector3(0.14, -CRANK_LEN / 2.0, 0), Vector3.ZERO)
+
+	if mech_model:
+		_build_mech_model()
+	else:
+		# --- Wheel ---------------------------------------------------------
+		var tyre := TorusMesh.new()
+		tyre.inner_radius = WHEEL_R - 0.11
+		tyre.outer_radius = WHEEL_R
+		tyre.rings = 36
+		tyre.ring_segments = 10
+		_part(tyre, m_tyre, wheel_pivot, Vector3.ZERO, Vector3(0, 0, PI / 2))
+		var spoke := BoxMesh.new()
+		spoke.size = Vector3(0.03, (WHEEL_R - 0.1) * 2.0, 0.05)
+		for i in 3:
+			_part(spoke, m_metal, wheel_pivot, Vector3.ZERO, Vector3(i * PI / 3.0, 0, 0))
+
+		# --- Mech armour: hub covers, front/top plates, headlight, gauge --------
+		var disc := CylinderMesh.new()
+		disc.top_radius = WHEEL_R * 0.62
+		disc.bottom_radius = WHEEL_R * 0.66
+		disc.height = 0.04
+		disc.radial_segments = 20
+		for side: float in [-1.0, 1.0]:
+			_part(disc, m_frame, lean_root, hub_pos + Vector3(0.085 * side, 0, 0), Vector3(0, 0, PI / 2))
+		var rp := WHEEL_R + 0.07
+		var plate := BoxMesh.new()
+		plate.size = Vector3(0.3, 0.05, 0.25)
+		for k in 6:
+			var a := -0.25 + 2.25 * float(k) / 5.0
+			_part(plate, m_accent if k == 0 else m_frame, lean_root, hub_pos + Vector3(0, sin(a), -cos(a)) * rp, Vector3(a - PI / 2, 0, 0))
+		var nose := BoxMesh.new()
+		nose.size = Vector3(0.34, 0.07, 0.3)
+		_part(nose, m_accent, lean_root, hub_pos + Vector3(0, sin(0.25), -cos(0.25)) * (rp + 0.03), Vector3(0.25 - PI / 2, 0, 0))
+		var lamp := SphereMesh.new()
+		lamp.radius = 0.08
+		lamp.height = 0.12
+		_part(lamp, m_light, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.06)), Vector3.ZERO)
+		var lamp_ring := TorusMesh.new()
+		lamp_ring.inner_radius = 0.075
+		lamp_ring.outer_radius = 0.1
+		_part(lamp_ring, m_metal, lean_root, hub_pos + Vector3(0, 0.2, -(rp + 0.05)), Vector3(PI / 2, 0, 0))
+		var gauge := CylinderMesh.new()
+		gauge.top_radius = 0.075
+		gauge.bottom_radius = 0.085
+		gauge.height = 0.04
+		var ga := 1.25
+		_part(gauge, m_gauge, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.04), Vector3(ga - PI / 2, 0, 0))
+		var needle := BoxMesh.new()
+		needle.size = Vector3(0.012, 0.012, 0.06)
+		_part(needle, m_accent, lean_root, hub_pos + Vector3(0, sin(ga), -cos(ga)) * (rp + 0.065), Vector3(ga - PI / 2, 0.6, 0))
+		if plate_text != "":
+			var pl := Label3D.new()
+			pl.text = plate_text
+			pl.font_size = 48
+			pl.pixel_size = 0.0035
+			pl.outline_size = 8
+			pl.modulate = Color(0.1, 0.08, 0.06)
+			pl.outline_modulate = Color(0.95, 0.9, 0.75)
+			pl.position = hub_pos + Vector3(0, -0.02, -(rp + 0.07))
+			pl.rotation = Vector3(0.2, PI, 0)
+			lean_root.add_child(pl)
+
+		# --- Engine block, coiled pipes, exhaust stacks -----------------------
+		var engine := BoxMesh.new()
+		engine.size = Vector3(0.2, 0.2, 0.22)
+		_part(engine, m_dark, lean_root, Vector3(0, HIP_Y - 0.2, 0.14), Vector3.ZERO)
+		var coil := TorusMesh.new()
+		coil.inner_radius = 0.055
+		coil.outer_radius = 0.08
+		for side: float in [-1.0, 1.0]:
+			_part(coil, m_frame, lean_root, Vector3(0.12 * side, HIP_Y - 0.24, 0.12), Vector3(0, 0, PI / 2))
+		var pipe := CylinderMesh.new()
+		pipe.top_radius = 0.045
+		pipe.bottom_radius = 0.035
+		pipe.height = 0.6
+		var cap := CylinderMesh.new()
+		cap.top_radius = 0.06
+		cap.bottom_radius = 0.05
+		cap.height = 0.07
+		var axis := Vector3(0, cos(0.7), sin(0.7))
+		for side: float in [-1.0, 1.0]:
+			var centre := Vector3(0.17 * side, WHEEL_R + 0.15, 0.28)
+			_part(pipe, m_metal, lean_root, centre, Vector3(0.7, 0, 0))
+			_part(cap, m_dark, lean_root, centre + axis * 0.31, Vector3(0.7, 0, 0))
+			var s := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 1, 0.3), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
+			s.position = centre + axis * 0.36
+			s.emitting = true
+			lean_root.add_child(s)
+			steam.append(s)
+
+		# --- Frame + seat ------------------------------------------------------
+		var post := BoxMesh.new()
+		post.size = Vector3(0.045, HIP_Y - 0.04 - WHEEL_R, 0.05)
+		for side: float in [-1.0, 1.0]:
+			_part(post, m_frame, lean_root, Vector3(0.1 * side, WHEEL_R + (HIP_Y - 0.04 - WHEEL_R) * 0.5, 0), Vector3.ZERO)
+		var seat := BoxMesh.new()
+		seat.size = Vector3(0.22, 0.08, 0.36)
+		_part(seat, m_tyre, lean_root, Vector3(0, HIP_Y - 0.04, 0.02), Vector3.ZERO)
+
+		# --- Cranks ---------------------------------------------------------------
+		var arm := BoxMesh.new()
+		arm.size = Vector3(0.03, CRANK_LEN, 0.035)
+		_part(arm, m_metal, crank_pivot, Vector3(-0.14, CRANK_LEN / 2.0, 0), Vector3.ZERO)
+		_part(arm, m_metal, crank_pivot, Vector3(0.14, -CRANK_LEN / 2.0, 0), Vector3.ZERO)
 
 	# --- Legs (positioned every frame with simple IK) -----------------------
 	var thigh_mesh := CapsuleMesh.new()
@@ -199,7 +241,7 @@ func setup(cfg: Dictionary) -> void:
 
 	# --- Torso, head, hair, arms ----------------------------------------------
 	torso_root = Node3D.new()
-	torso_root.position = Vector3(0, HIP_Y, 0.02)
+	torso_root.position = Vector3(0, HIP_Y, seat_z)
 	lean_root.add_child(torso_root)
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.18
@@ -234,6 +276,9 @@ func setup(cfg: Dictionary) -> void:
 		_part(upper, m_jacket, a, Vector3(0.0, -0.16, 0), Vector3.ZERO)
 		_part(upper, m_skin, a, Vector3(0.0, -0.46, 0), Vector3.ZERO)
 		_part(hand, m_dark, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
+
+	if cfg.has("character"):
+		_build_hero(str(cfg["character"]))
 
 	# --- Spray + sparks ------------------------------------------------------
 	spray = _particles(48, 0.5, 0.36, Color(0.86, 0.9, 0.95, 0.5), Vector3(0, 0.5, 1), 22.0, 2.0, 4.5, Vector3(0, -7, 0), 2.2)
@@ -335,6 +380,9 @@ func _build_hair(style: String, mat: Material) -> void:
 ## speed m/s, rpm pedal cadence, turn_lean radians, wobble 0..1+, flail 0..1
 func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: float, flail: float, boosting := false) -> void:
 	t += delta
+	_speed = speed
+	_wobble = wobble
+	_flail = flail
 	wheel_angle -= speed / WHEEL_R * delta
 	wheel_pivot.rotation.x = wheel_angle
 	crank_angle -= rpm / 60.0 * TAU * delta
@@ -371,6 +419,180 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 			bubble.visible = false
 
 
+# ================================================================ generated models
+
+## Chassis model point (model units) -> rider (lean_root) space.
+func _chassis_to_rider(p: Vector3) -> Vector3:
+	var cs := CHASSIS_SCALE
+	var hub_r := CHASSIS_WHEEL_R * cs
+	# model faces -X; rotate -90 deg about Y so it faces -Z: (x, y, z) -> (-z, y, x)
+	var rel := (p - CHASSIS_HUB) * cs
+	return Vector3(-rel.z, rel.y + hub_r, rel.x)
+
+
+func _build_mech_model() -> void:
+	var cs := CHASSIS_SCALE
+	var chassis: Node3D = (load("res://chassis.glb") as PackedScene).instantiate()
+	chassis.scale = Vector3.ONE * cs
+	chassis.rotation = Vector3(0, -PI / 2, 0)
+	chassis.position = Vector3(0, WHEEL_R, 0) - (Basis(Vector3.UP, -PI / 2) * (CHASSIS_HUB * cs))
+	lean_root.add_child(chassis)
+	_toonify(chassis, 0.018)
+	var wheel: Node3D = (load("res://wheel.glb") as PackedScene).instantiate()
+	var ws := WHEEL_R / WHEEL_MODEL_R
+	wheel.rotation = Vector3(0, PI / 2, 0)        # model axle is Z -> rider X
+	wheel.scale = Vector3(ws, ws, ws * 0.5)
+	wheel_pivot.add_child(wheel)
+	_toonify(wheel, 0.012)
+	for side: float in [-1.0, 1.0]:
+		var st := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 1, 0.3), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
+		st.position = exhaust_pos + Vector3(0.05 * side, 0, 0)
+		st.emitting = true
+		lean_root.add_child(st)
+		steam.append(st)
+
+
+## Give imported PBR materials the cel-shaded look + ink outline.
+func _toonify(root: Node, outline := 0.02) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(si)
+			var m: StandardMaterial3D
+			if src is StandardMaterial3D:
+				m = (src as StandardMaterial3D).duplicate()
+			else:
+				m = StandardMaterial3D.new()
+			m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+			m.metallic = minf(m.metallic, 0.35)
+			m.rim_enabled = true
+			m.rim = 0.35
+			m.rim_tint = 0.6
+			m.cull_mode = BaseMaterial3D.CULL_BACK
+			if outline > 0.0:
+				var o := ShaderMaterial.new()
+				o.shader = load("res://outline.gdshader")
+				o.set_shader_parameter("thickness", outline)
+				m.next_pass = o
+			mi.set_surface_override_material(si, m)
+
+
+func _build_hero(char_name: String) -> void:
+	var path := "res://%s.glb" % char_name
+	if not ResourceLoader.exists(path):
+		return
+	hero = (load(path) as PackedScene).instantiate()
+	var found := hero.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		hero.free()
+		hero = null
+		return
+	skel = found[0] as Skeleton3D
+	var k := CHAR_HEIGHT / CHAR_MODEL_HEIGHT
+	hero.scale = Vector3.ONE * k
+	hero.rotation = Vector3(0, PI, 0)
+	# rig hips (thigh heads) are at model y -0.05, z 0.03
+	hero.position = Vector3(0, HIP_Y + 0.05 * k, seat_z + 0.03 * k)
+	lean_root.add_child(hero)
+	_toonify(hero, 0.012)
+	for i in skel.get_bone_count():
+		var nm := skel.get_bone_name(i)
+		_b[nm] = i
+	for nm in _b:
+		var i: int = _b[nm]
+		var p := Vector3.ZERO
+		var j := i
+		while j >= 0:
+			p += skel.get_bone_rest(j).origin
+			j = skel.get_bone_parent(j)
+		_rest[nm] = p
+	# hide the primitive body
+	torso_root.visible = false
+	for n in [thigh_l, thigh_r, shin_l, shin_r, shoe_l, shoe_r]:
+		(n as Node3D).visible = false
+
+
+func _pose_hero(pedal_l: Vector3, pedal_r: Vector3) -> void:
+	# lean_root space -> skeleton space
+	var to_skel := skel.global_transform.affine_inverse() * lean_root.global_transform
+	var lean := 0.38 + clampf(_speed * 0.02, 0.0, 0.2) + sin(t * 9.0) * 0.05 * _wobble
+	var q_spine := Quaternion(Vector3.RIGHT, lean)
+	_set_rot("spine", q_spine)
+	_set_rot("hips", Quaternion.IDENTITY)
+	# Legs: ankle sits above the pedal
+	_ik_leg("n", to_skel * (pedal_r + Vector3(0, 0.16, 0.04)))
+	_ik_leg("p", to_skel * (pedal_l + Vector3(0, 0.16, 0.04)))
+	# Arms: hands on the bars, flail when wobbling
+	var flail := clampf(_flail, 0.0, 1.0)
+	for side: float in [-1.0, 1.0]:
+		var tag := "p" if side > 0.0 else "n"
+		# model +X is the rider's left after the 180 turn, so mirror the bar side
+		var grip := Vector3(-side * bars.x, bars.y, bars.z)
+		var up := Vector3(-side * 0.5, HIP_Y + 0.55 + sin(t * 12.0 + side) * 0.15, seat_z)
+		_ik_arm(tag, to_skel * grip.lerp(up, flail), q_spine)
+	_set_rot("head", Quaternion(Vector3.RIGHT, -lean * 0.6))
+
+
+func _set_rot(bone: String, q: Quaternion) -> void:
+	if _b.has(bone):
+		skel.set_bone_pose_rotation(_b[bone], q)
+
+
+func _ik_leg(tag: String, target: Vector3) -> void:
+	var a: Vector3 = _rest["thigh_" + tag]
+	var b: Vector3 = _rest["shin_" + tag]
+	var c: Vector3 = _rest["foot_" + tag]
+	var pole := Vector3(0.0, 0.6, 1.0).normalized()   # knees forward/up (+Z is model forward)
+	var sol := _two_bone(a, target, a.distance_to(b), b.distance_to(c), pole)
+	var w1 := _frame_rot(b - a, pole, sol[0] - a, pole)
+	var w2 := _frame_rot(c - b, pole, sol[1] - sol[0], pole)
+	_set_rot("thigh_" + tag, w1)
+	_set_rot("shin_" + tag, w1.inverse() * w2)
+	_set_rot("foot_" + tag, w2.inverse())
+
+
+func _ik_arm(tag: String, target: Vector3, q_chest: Quaternion) -> void:
+	var s_side := 1.0 if tag == "p" else -1.0
+	var spine_head: Vector3 = _rest["spine"]
+	var a0: Vector3 = _rest["upperarm_" + tag]
+	var b: Vector3 = _rest["forearm_" + tag]
+	var c: Vector3 = _rest["hand_" + tag]
+	var a := spine_head + q_chest * (a0 - spine_head)
+	var pole := Vector3(s_side, -0.2, -0.6).normalized()
+	var sol := _two_bone(a, target, a0.distance_to(b), b.distance_to(c), pole)
+	var w1 := _frame_rot(b - a0, pole, sol[0] - a, pole)
+	var w2 := _frame_rot(c - b, pole, sol[1] - sol[0], pole)
+	_set_rot("upperarm_" + tag, q_chest.inverse() * w1)
+	_set_rot("forearm_" + tag, w1.inverse() * w2)
+	_set_rot("hand_" + tag, Quaternion.IDENTITY)
+
+
+## Returns [mid, end] joint positions.
+func _two_bone(a: Vector3, t: Vector3, l1: float, l2: float, pole: Vector3) -> Array:
+	var d := t - a
+	var dist := clampf(d.length(), 0.01, l1 + l2 - 0.002)
+	var dir := d.normalized()
+	var x := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+	var h := sqrt(maxf(l1 * l1 - x * x, 0.0))
+	var p := (pole - dir * pole.dot(dir)).normalized()
+	return [a + dir * x + p * h, a + dir * dist]
+
+
+## Rotation taking a rest bone direction (with a pole for twist) to a new one.
+func _frame_rot(rest_u: Vector3, rest_pole: Vector3, new_u: Vector3, new_pole: Vector3) -> Quaternion:
+	var fa := _frame(rest_u, rest_pole)
+	var fb := _frame(new_u, new_pole)
+	return (fb * fa.transposed()).get_rotation_quaternion()
+
+
+func _frame(u: Vector3, pole: Vector3) -> Basis:
+	var x := u.normalized()
+	var y := (pole - x * pole.dot(x)).normalized()
+	var z := x.cross(y)
+	return Basis(x, y, z)
+
+
 func say(text: String, seconds := 3.2) -> void:
 	bubble.text = text
 	bubble.visible = true
@@ -381,10 +603,13 @@ func _update_legs() -> void:
 	var c := cos(crank_angle)
 	var s := sin(crank_angle)
 	var hub := Vector3(0, WHEEL_R, 0)
-	var pedal_l := hub + Vector3(-0.17, CRANK_LEN * c, CRANK_LEN * s)
-	var pedal_r := hub + Vector3(0.17, -CRANK_LEN * c, -CRANK_LEN * s)
-	_leg(Vector3(-0.1, HIP_Y, 0.02), pedal_l, thigh_l, shin_l, shoe_l)
-	_leg(Vector3(0.1, HIP_Y, 0.02), pedal_r, thigh_r, shin_r, shoe_r)
+	var pedal_l := hub + Vector3(-PEDAL_X, CRANK_LEN * c, CRANK_LEN * s)
+	var pedal_r := hub + Vector3(PEDAL_X, -CRANK_LEN * c, -CRANK_LEN * s)
+	if skel != null:
+		_pose_hero(pedal_l, pedal_r)
+		return
+	_leg(Vector3(-0.1, HIP_Y, seat_z), pedal_l, thigh_l, shin_l, shoe_l)
+	_leg(Vector3(0.1, HIP_Y, seat_z), pedal_r, thigh_r, shin_r, shoe_r)
 
 
 func _leg(hip: Vector3, foot: Vector3, thigh: MeshInstance3D, shin: MeshInstance3D, shoe: MeshInstance3D) -> void:

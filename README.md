@@ -16,3 +16,10 @@ Bluetooth plugin (.aar), then exports a debug APK (artifact: `unicyclone-apk`).
 
 ## Tuning (main.gd constants)
 GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
+
+## Generated 3D models (v0.3)
+- `chassis.glb` (mech body, no wheel), `wheel.glb`, `rider.glb` (hero, auto-rigged by Claude).
+- Originals were 1.3–3.8M triangles with 4K textures; reduced to ~16k / 7k / 15k triangles, 1024px textures.
+- Rider rig bones: hips, spine, chest, head, thigh/shin/foot_n|p, upperarm/forearm/hand_n|p (n = model −X side).
+- Legs are driven by cadence (two-bone IK to the pedals), hands IK to the handlebars, flail on wobble.
+- Fit constants live at the top of rider.gd (CHASSIS_HUB, CHASSIS_SEAT, CHASSIS_BARS, scales).

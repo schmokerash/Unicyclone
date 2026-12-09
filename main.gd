@@ -16,7 +16,7 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS }
 const PLAYER_CFG := {
 	"frame": Color(0.82, 0.62, 0.26), "accent": Color(0.55, 0.22, 0.14),
 	"jacket": Color(0.86, 0.16, 0.16), "pants": Color(0.16, 0.44, 0.54),
-	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING",
+	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING", "character": "rider",
 }
 
 const RIVALS := [
@@ -315,7 +315,7 @@ func _update_countdown(delta: float) -> void:
 	var k := clampf(1.0 - (countdown - 1.0) / 3.0, 0.0, 1.0)
 	var tr := track.transform_at(player.dist, player.lane)
 	var front := tr.origin - tr.basis.z * 6.0 + Vector3.UP * 1.8
-	var behind := tr.origin + tr.basis.z * 4.3 + Vector3.UP * 2.0
+	var behind := tr.origin + tr.basis.z * 3.4 + Vector3.UP * 1.75
 	var e := k * k * (3.0 - 2.0 * k)
 	camera.global_position = front.lerp(behind, e) + tr.basis.x * sin(e * PI) * 6.0
 	camera.look_at(tr.origin + Vector3.UP * 1.1, Vector3.UP)
@@ -588,9 +588,9 @@ func _rival_comment(kind: String) -> void:
 
 func _update_chase_camera(delta: float) -> void:
 	var tr := track.transform_at(player.dist, player.lane * 0.6)
-	var behind := tr.origin + tr.basis.z * 4.3 + Vector3.UP * 2.0
+	var behind := tr.origin + tr.basis.z * 3.4 + Vector3.UP * 1.75
 	camera.global_position = camera.global_position.lerp(behind, 1.0 - exp(-delta * 10.0))
-	var look := tr.origin - tr.basis.z * 5.0 + Vector3.UP * 1.1
+	var look := tr.origin - tr.basis.z * 4.0 + Vector3.UP * 1.15
 	camera.look_at(look, Vector3.UP)
 	var target_fov := 62.0 + player.speed * 0.6 + (6.0 if player.boost_t > 0.0 else 0.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-delta * 3.0))
