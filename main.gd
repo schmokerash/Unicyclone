@@ -21,7 +21,7 @@ const PLAYER_CFG := {
 
 const RIVALS := [
 	{
-		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1", "mech": "mono",
+		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1", "mech": "mono", "character": "biker", "char_height": 1.7,
 		"frame": Color(0.78, 0.72, 0.55), "accent": Color(0.75, 0.15, 0.15), "jacket": Color(0.1, 0.1, 0.12),
 		"pants": Color(0.2, 0.2, 0.25), "hair": Color(0.92, 0.92, 0.95), "hair_style": "bob", "tag": Color(0.92, 0.92, 1.0),
 		"lines": {
@@ -185,6 +185,10 @@ func _ready() -> void:
 	await hud.play_splash()
 	cadence.try_auto_connect()
 	_go_menu()
+	if "--menushot" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(0.6).timeout
+		get_viewport().get_texture().get_image().save_png(OS.get_user_data_dir() + "/menu.png")
+		get_tree().quit()
 
 
 # ---------------------------------------------------------------- setup

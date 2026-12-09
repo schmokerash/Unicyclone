@@ -222,50 +222,62 @@ func _build_menu() -> void:
 		art.texture = load("res://title.png")
 	menu.add_child(art)
 
+	# Bottom bar so the key art stays visible
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style(0.82))
-	panel.anchor_left = 0.56
-	panel.anchor_right = 0.98
-	panel.anchor_top = 0.05
-	panel.anchor_bottom = 0.95
+	panel.add_theme_stylebox_override("panel", _panel_style(0.74))
+	panel.anchor_left = 0.015
+	panel.anchor_right = 0.985
+	panel.anchor_top = 0.72
+	panel.anchor_bottom = 0.975
 	menu.add_child(panel)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	panel.add_child(h)
 
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
+	var col1 := VBoxContainer.new()
+	col1.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(col1)
+	col1.add_child(_label("UNICYCLONE", 44, YELLOW, 12))
+	menu_sub = _label("HARBOUR CITY · DOCKSIDE RUN", 18, CYAN, 6)
+	col1.add_child(menu_sub)
 
-	var title := _label("UNICYCLONE", 64, YELLOW, 12)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	menu_sub = _label("HARBOUR CITY  ·  DOCKSIDE RUN  ·  3 LAPS", 22, CYAN, 6)
-	menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(menu_sub)
-
-	start_btn = _button("START RACE", 40)
+	var col2 := VBoxContainer.new()
+	col2.alignment = BoxContainer.ALIGNMENT_CENTER
+	col2.add_theme_constant_override("separation", 10)
+	h.add_child(col2)
+	start_btn = _button("START RACE", 32)
 	start_btn.pressed.connect(func(): start_pressed.emit(false))
-	v.add_child(start_btn)
-	var test_btn := _button("TEST MODE (NO SENSOR)", 26)
+	col2.add_child(start_btn)
+	var test_btn := _button("TEST MODE", 22)
 	test_btn.pressed.connect(func(): start_pressed.emit(true))
-	v.add_child(test_btn)
+	col2.add_child(test_btn)
 
-	v.add_child(HSeparator.new())
-	v.add_child(_label("CADENCE SENSOR", 26, PINK, 6))
-	sensor_status = _label("Not connected", 22)
+	var col3 := VBoxContainer.new()
+	col3.alignment = BoxContainer.ALIGNMENT_CENTER
+	col3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(col3)
+	col3.add_child(_label("CADENCE SENSOR", 20, PINK, 6))
+	sensor_status = _label("Not connected", 18)
 	sensor_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(sensor_status)
-	sensor_rpm = _label("", 30, YELLOW)
-	v.add_child(sensor_rpm)
-	var scan_btn := _button("SCAN FOR SENSOR", 26)
-	scan_btn.pressed.connect(func(): scan_pressed.emit())
-	v.add_child(scan_btn)
+	sensor_status.custom_minimum_size = Vector2(200, 0)
+	col3.add_child(sensor_status)
+	sensor_rpm = _label("", 24, YELLOW)
+	col3.add_child(sensor_rpm)
 
+	var col4 := VBoxContainer.new()
+	col4.alignment = BoxContainer.ALIGNMENT_CENTER
+	col4.custom_minimum_size = Vector2(250, 0)
+	h.add_child(col4)
+	var scan_btn := _button("SCAN FOR SENSOR", 20)
+	scan_btn.pressed.connect(func(): scan_pressed.emit())
+	col4.add_child(scan_btn)
 	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(250, 90)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
+	col4.add_child(scroll)
 	device_box = VBoxContainer.new()
 	device_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	device_box.add_theme_constant_override("separation", 8)
+	device_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(device_box)
 
 
@@ -280,7 +292,7 @@ func set_sensor(status_text: String, rpm: float, connected: bool, source: String
 		sensor_rpm.text = "%d RPM%s  — pedal to test" % [roundi(rpm), src]
 	else:
 		sensor_rpm.text = ""
-	start_btn.text = "START RACE" if connected else "START RACE (connect sensor)"
+	start_btn.text = "START RACE"
 	start_btn.disabled = not connected
 
 
@@ -297,7 +309,7 @@ func set_devices(devices: Array) -> void:
 		var addr: String = str(d.get("address", ""))
 		var nm: String = str(d.get("name", "Unknown"))
 		var star := "★ " if bool(d.get("csc", false)) else ""
-		var b := _button("%s%s" % [star, nm], 24)
+		var b := _button("%s%s" % [star, nm], 18)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_stylebox_override("normal", _btn_style(Color(0.3, 0.2, 0.45)))
 		b.pressed.connect(func(): device_chosen.emit(addr, nm))
