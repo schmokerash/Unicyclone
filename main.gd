@@ -383,6 +383,11 @@ func _update_race(delta: float) -> void:
 		var lean := clampf(track.curvature_at(r.dist) * r.speed * r.speed * 0.22, -0.45, 0.45)
 		r.model.transform = track.transform_at(r.dist, r.lane)
 		r.model.animate(delta, r.speed, r.rpm, lean, wob, flail, r.boost_t > 0.0)
+		if r.model.name_tag != null:
+			# Only label nearby rivals, and stagger heights so bunched tags don't overlap.
+			var gap := absf(r.dist - player.dist)
+			r.model.name_tag.visible = gap < 30.0
+			r.model.name_tag.position.y = 2.1 + float(racers.find(r) % 3) * 0.32
 		if r.talk_cooldown > 0.0:
 			r.talk_cooldown -= delta
 

@@ -26,5 +26,5 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 
 ## Sakura monowheel (v0.5)
 - `sakura_body.glb` + `sakura_wheel.glb`: the uploaded Sakura model reduced from 4M to ~200k triangles (Godot auto-LOD lightens distant bikes),
-  with the tyre cut out as its own mesh so it spins. Fit values live in GLB_MECHS in rider.gd.
+  kept whole (static tyre — the cut-out spinning tyre showed seams). Fit values live in GLB_MECHS in rider.gd.
 - Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.

@@ -31,7 +31,7 @@ var crank_center := Vector3.ZERO   # pedal circle centre (lean_root space); defa
 ## hub/r are in model units; everything else is in metres in rider space.
 const GLB_MECHS := {
 	"sakura": {
-		"body": "res://sakura_body.glb", "wheel": "res://sakura_wheel.glb",
+		"body": "res://sakura_body.glb", "wheel": "",   # tyre left in the body: static wheel
 		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "r": 0.55,
 		"hip": Vector3(0.0, 1.05, 0.12), "bars": Vector3(0.316, 1.17, 0.0),
 		"crank": Vector3(0.0, 0.45, -0.2), "crank_len": 0.08, "pedal_x": 0.3,
@@ -122,7 +122,7 @@ func setup(cfg: Dictionary) -> void:
 	mech_kind = str(cfg.get("mech", "art"))
 	if GLB_MECHS.has(mech_kind):
 		var md: Dictionary = GLB_MECHS[mech_kind]
-		if not (ResourceLoader.exists(md["body"]) and ResourceLoader.exists(md["wheel"])):
+		if not ResourceLoader.exists(md["body"]) or (str(md["wheel"]) != "" and not ResourceLoader.exists(md["wheel"])):
 			mech_kind = "art"
 	if mech_kind == "glb" and not (ResourceLoader.exists("res://chassis.glb") and ResourceLoader.exists("res://wheel.glb")):
 		mech_kind = "art"
@@ -841,12 +841,13 @@ func _build_glb_mech(md: Dictionary) -> void:
 	body.position = Vector3(0, WHEEL_R, 0) - rot * (hub_m * s)
 	lean_root.add_child(body)
 	_toonify(body, 0.0)
-	var wheel: Node3D = (load(md["wheel"]) as PackedScene).instantiate()
-	wheel.scale = Vector3.ONE * s
-	wheel.rotation = Vector3(0, -PI / 2, 0)
-	wheel.position = -(rot * (hub_m * s))
-	wheel_pivot.add_child(wheel)
-	_toonify(wheel, 0.0)
+	if str(md["wheel"]) != "":
+		var wheel: Node3D = (load(md["wheel"]) as PackedScene).instantiate()
+		wheel.scale = Vector3.ONE * s
+		wheel.rotation = Vector3(0, -PI / 2, 0)
+		wheel.position = -(rot * (hub_m * s))
+		wheel_pivot.add_child(wheel)
+		_toonify(wheel, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var st := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 0.6, 1), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
 		st.position = exhaust_pos + Vector3(0.06 * side, 0, 0)
