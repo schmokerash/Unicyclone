@@ -2,7 +2,7 @@ class_name HarbourTrack
 extends Track
 
 ## Harbour City — Dockside Run. Rain-wet quays, warehouses, container yards, cranes,
-## a cargo ship, a rail bridge with a passing train, graffiti and a big crowd.
+## a cargo ship, a rail bridge with a passing train, and graffiti.
 
 const QUAY_W := 46.0   # concrete from road centre to the quay wall
 
@@ -447,7 +447,7 @@ func _build_poles() -> void:
 	_multimesh(BoxMesh.new(), _vc_toon(), px, pc)
 
 
-# ---------------------------------------------------------------- start area + crowd
+# ---------------------------------------------------------------- start area
 
 func _build_start_area() -> void:
 	var f := forward_at(0.0)
@@ -469,37 +469,6 @@ func _build_start_area() -> void:
 	back.position = Vector3(0, 7.6, -0.4)
 	back.rotation.y = PI
 	gantry.add_child(back)
-
-	# Crowds both sides of the start straight
-	var crowd_x: Array = []
-	var crowd_c: Array = []
-	for side: float in [-1.0, 1.0]:
-		var d := -40.0
-		while d < 45.0:
-			var cc := pos_at(d)
-			var rr := right_at(d)
-			for row in 3:
-				var off := ROAD_W * 0.5 + 1.6 + row * 1.1 + _rng.randf_range(-0.2, 0.2)
-				var p := cc + rr * side * off
-				crowd_x.append(Transform3D(Basis.IDENTITY, p + Vector3(0, 0.75 + row * 0.15, 0)))
-				crowd_c.append(Color.from_hsv(_rng.randf(), _rng.randf_range(0.3, 0.75), _rng.randf_range(0.45, 0.95)))
-			d += 1.25
-	var person := CapsuleMesh.new()
-	person.radius = 0.28
-	person.height = 1.4
-	_multimesh(person, _vc_toon(), crowd_x, crowd_c)
-	# Crowd barrier rails
-	var rail_x: Array = []
-	var rail_c: Array = []
-	for side: float in [-1.0, 1.0]:
-		var d := -40.0
-		while d < 45.0:
-			var cc := pos_at(d)
-			var rr := right_at(d)
-			rail_x.append(Transform3D(_scaled(Basis.looking_at(forward_at(d), Vector3.UP), Vector3(0.12, 1.0, 2.4)), cc + rr * side * (ROAD_W * 0.5 + 0.9) + Vector3(0, 0.65, 0)))
-			rail_c.append(Color(0.75, 0.75, 0.78))
-			d += 2.5
-	_multimesh(BoxMesh.new(), _vc_toon(), rail_x, rail_c)
 
 	# Vertical banner
 	var pole_p := c - r * (ROAD_W * 0.5 + 7.0) + f * 18.0

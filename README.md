@@ -1,6 +1,6 @@
 # Unicyclone — single race prototype (Godot 4.7)
 
-Pedal Power Games. Cadence-powered steampunk mech unicycle race: Harbour City — Dockside Run, 3 laps vs 7 rivals (Jett, Knucks, Pixie, Diesel, Mika, Bean, Raz). Sunset City (sunset_track.gd) is kept for later.
+Pedal Power Games. Cadence-powered steampunk mech unicycle race: Harbour City — Dockside Run, 3 laps vs 5 rivals drawn each race from a roster of 7 (Jett, Knucks, Pixie, Diesel, Mika, Bean, Raz). Sunset City (sunset_track.gd) is kept for later.
 
 ## Repo layout
 Upload every file flat to the repo root, except the workflow:
@@ -25,6 +25,6 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 - Fit constants live at the top of rider.gd (CHASSIS_HUB, CHASSIS_SEAT, CHASSIS_BARS, scales).
 
 ## Sakura monowheel (v0.5)
-- `sakura_body.glb` + `sakura_wheel.glb`: the uploaded Sakura model reduced from 4M to ~59k triangles,
+- `sakura_body.glb` + `sakura_wheel.glb`: the uploaded Sakura model reduced from 4M to ~200k triangles (Godot auto-LOD lightens distant bikes),
   with the tyre cut out as its own mesh so it spins. Fit values live in GLB_MECHS in rider.gd.
 - Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.

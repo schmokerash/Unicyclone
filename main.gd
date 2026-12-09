@@ -86,8 +86,9 @@ const RIVALS := [
 ]
 
 # Grid slots (distance behind the line, lane). Player starts in slot PLAYER_SLOT.
-const GRID := [[-2.0, -2.5], [-2.0, 2.5], [-6.0, -2.5], [-6.0, 2.5], [-10.0, -2.5], [-10.0, 2.5], [-14.0, -2.5], [-14.0, 2.5]]
-const PLAYER_SLOT := 5
+const GRID := [[-2.0, -2.5], [-2.0, 2.5], [-6.0, -2.5], [-6.0, 2.5], [-10.0, -2.5], [-10.0, 2.5]]
+const PLAYER_SLOT := 4
+const RIVALS_PER_RACE := 5   # drawn from the RIVALS roster each race
 
 
 class Racer:
@@ -117,7 +118,8 @@ var track: Track
 var hud: Hud
 var camera: Camera3D
 
-var racers: Array[Racer] = []
+var racers: Array[Racer] = []      # active this race (player first)
+var roster: Array[Racer] = []      # every rival, built once
 var player: Racer
 var test_mode := false
 var race_time := 0.0
@@ -206,7 +208,20 @@ func _create_racers() -> void:
 		add_child(r.model)
 		r.model.setup(cfg)
 		r.model.wet = track.wet
-		racers.append(r)
+		roster.append(r)
+	_pick_field()
+
+
+## Choose this race's rivals from the roster; hide the rest.
+func _pick_field() -> void:
+	var pool := roster.duplicate()
+	pool.shuffle()
+	racers = [player]
+	for r: Racer in pool:
+		var active := racers.size() <= RIVALS_PER_RACE
+		r.model.visible = active
+		if active:
+			racers.append(r)
 
 
 func _place_racers_on_grid() -> void:
@@ -250,6 +265,7 @@ func _on_start(sim: bool) -> void:
 	test_mode = sim
 	cadence.use_sim = sim
 	cadence.sim_hold = false
+	_pick_field()
 	_place_racers_on_grid()
 	race_time = 0.0
 	countdown = 3.99
@@ -305,7 +321,7 @@ func _update_countdown(delta: float) -> void:
 		if n >= 1:
 			hud.set_countdown(str(n))
 		if n == 3:
-			var talkers := [1, 2, 7]
+			var talkers := [1, 2, racers.size() - 1]
 			for i in talkers:
 				var lines: Array = racers[i].lines["start"]
 				racers[i].model.say(lines[randi() % lines.size()], 2.6)
