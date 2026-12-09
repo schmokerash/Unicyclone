@@ -722,6 +722,7 @@ func _build_viewer() -> void:
 	bar.add_child(prev)
 	view_pedal_btn = _button("PEDAL: ON", 26)
 	view_pedal_btn.pressed.connect(func(): viewer_pedal_toggled.emit())
+	view_pedal_btn.visible = false   # riders now rest on footpegs
 	bar.add_child(view_pedal_btn)
 	var nxt := _button("▶", 36)
 	nxt.pressed.connect(func(): viewer_step.emit(1))

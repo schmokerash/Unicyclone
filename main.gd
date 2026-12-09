@@ -196,9 +196,13 @@ func _ready() -> void:
 	_go_menu()
 	if "--viewshot" in OS.get_cmdline_user_args():
 		_open_viewer()
-		for k in 3:
+		view_yaw = PI / 2
+		view_pitch = 0.05
+		view_dist = 3.4
+		for k in _view_list().size():
 			_view_select(k)
-			await get_tree().create_timer(0.5).timeout
+			_view_idle = -100.0
+			await get_tree().create_timer(0.4).timeout
 			get_viewport().get_texture().get_image().save_png(OS.get_user_data_dir() + "/view_%d.png" % k)
 		get_tree().quit()
 	if "--menushot" in OS.get_cmdline_user_args():

@@ -27,49 +27,51 @@ var mech_kind := "art"
 var char_height := 1.65
 var crank_center := Vector3.ZERO   # pedal circle centre (lean_root space); defaults to the hub
 
-## Generated mech models: body + separately cut tyre that spins.
-## hub/r are in model units; everything else is in metres in rider space.
+## Generated mech models. hub/r_model are model units; hip (= seat top), peg and bars were
+## measured by hand in metres at the original fit scale and get multiplied by BIKE_SCALE.
+const BIKE_SCALE := 0.85
+var peg := Vector3(0.3, 0.35, 0.0)
 const GLB_MECHS := {
 	"sakura": {
 		"body": "res://sakura_body.glb", "wheel": "",   # tyre left in the body: static wheel
 		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "r": 0.55,
-		"hip": Vector3(0.0, 1.05, 0.12), "bars": Vector3(0.316, 1.17, 0.0),
-		"crank": Vector3(0.0, 0.45, -0.2), "crank_len": 0.08, "pedal_x": 0.3,
+		"hip": Vector3(0.0, 1.080, 0.400), "bars": Vector3(0.330, 1.210, -0.050),
+		"peg": Vector3(0.300, 0.355, 0.300), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
 	},
 	"mono": {
 		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.151, -0.135, 0.000), "r_model": 0.791, "r": 0.567,
-		"hip": Vector3(0.000, 1.070, 0.249), "bars": Vector3(0.381, 1.214, 0.036),
-		"crank": Vector3(0.000, 0.511, -0.131), "crank_len": 0.08, "pedal_x": 0.280,
+		"hip": Vector3(0.0, 1.030, 0.380), "bars": Vector3(0.330, 1.220, 0.050),
+		"peg": Vector3(0.280, 0.355, -0.270), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 1.249, 0.788), "char_height": 1.75,
 	},
 	"apoc": {
 		"body": "res://bike_apoc.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.121, -0.114, 0.000), "r_model": 0.838, "r": 0.617,
-		"hip": Vector3(0.000, 1.070, 0.221), "bars": Vector3(0.330, 1.213, 0.020),
-		"crank": Vector3(0.000, 0.555, -0.159), "crank_len": 0.08, "pedal_x": 0.280,
+		"hip": Vector3(0.0, 0.990, 0.400), "bars": Vector3(0.300, 1.170, 0.120),
+		"peg": Vector3(0.300, 0.355, -0.200), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 1.169, 0.767), "char_height": 1.75,
 	},
 	"bunny": {
 		"body": "res://bike_bunny.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.183, -0.104, 0.000), "r_model": 0.828, "r": 0.606,
-		"hip": Vector3(0.000, 1.070, 0.186), "bars": Vector3(0.345, 1.145, 0.026),
-		"crank": Vector3(0.000, 0.546, -0.194), "crank_len": 0.08, "pedal_x": 0.280,
+		"hip": Vector3(0.0, 0.990, 0.330), "bars": Vector3(0.320, 1.170, 0.030),
+		"peg": Vector3(0.320, 0.330, 0.300), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 0.934, 0.825), "char_height": 1.75,
 	},
 	"viking": {
 		"body": "res://bike_viking.glb", "wheel": "", "yaw": PI,
 		"hub": Vector3(0.000, -0.156, 0.282), "r_model": 0.710, "r": 0.640,
-		"hip": Vector3(0.000, 1.070, 0.282), "bars": Vector3(0.388, 1.144, 0.133),
-		"crank": Vector3(0.000, 0.576, -0.098), "crank_len": 0.08, "pedal_x": 0.325,
+		"hip": Vector3(0.0, 1.000, 0.380), "bars": Vector3(0.360, 1.220, 0.120),
+		"peg": Vector3(0.350, 0.300, 0.250), "crank_len": 0.08, "pedal_x": 0.325,
 		"exhaust": Vector3(0.000, 1.417, 1.105), "char_height": 1.75,
 	},
 	"koi": {
 		"body": "res://bike_koi.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.226, -0.320, 0.000), "r_model": 0.632, "r": 0.489,
-		"hip": Vector3(0.000, 1.070, 0.217), "bars": Vector3(0.353, 0.875, -0.044),
-		"crank": Vector3(0.000, 0.440, -0.163), "crank_len": 0.08, "pedal_x": 0.282,
+		"hip": Vector3(0.0, 0.990, 0.320), "bars": Vector3(0.330, 1.130, 0.050),
+		"peg": Vector3(0.320, 0.300, 0.000), "crank_len": 0.08, "pedal_x": 0.282,
 		"exhaust": Vector3(0.000, 1.393, 0.898), "char_height": 1.75,
 	},
 }
@@ -172,15 +174,17 @@ func setup(cfg: Dictionary) -> void:
 		exhaust_pos = Vector3(0.13, 1.38, 0.98)
 	if GLB_MECHS.has(mech_kind):
 		var md: Dictionary = GLB_MECHS[mech_kind]
-		WHEEL_R = md["r"]
-		var hip: Vector3 = md["hip"]
-		HIP_Y = hip.y
-		seat_z = hip.z
-		bars = md["bars"]
-		crank_center = md["crank"]
-		CRANK_LEN = md["crank_len"]
-		PEDAL_X = md["pedal_x"]
-		exhaust_pos = md["exhaust"]
+		var bs := BIKE_SCALE
+		WHEEL_R = float(md["r"]) * bs
+		var seat_top: Vector3 = md["hip"]
+		HIP_Y = seat_top.y * bs + 0.08      # hip joint sits a little above the saddle
+		seat_z = seat_top.z * bs
+		bars = (md["bars"] as Vector3) * bs
+		peg = (md["peg"] as Vector3) * bs
+		crank_center = Vector3(0, peg.y, peg.z)
+		CRANK_LEN = 0.0
+		PEDAL_X = peg.x
+		exhaust_pos = (md["exhaust"] as Vector3) * bs
 		char_height = md["char_height"]
 	if mech_model:
 		var cs := CHASSIS_SCALE
@@ -869,7 +873,7 @@ func _chassis_to_rider(p: Vector3) -> Vector3:
 
 
 func _build_glb_mech(md: Dictionary) -> void:
-	var s: float = float(md["r"]) / float(md["r_model"])
+	var s: float = WHEEL_R / float(md["r_model"])
 	var hub_m: Vector3 = md["hub"]
 	var yaw: float = md.get("yaw", -PI / 2)       # turn the model so it faces -Z
 	var rot := Basis(Vector3.UP, yaw)
@@ -981,13 +985,21 @@ func _build_hero(char_name: String) -> void:
 func _pose_hero(pedal_l: Vector3, pedal_r: Vector3) -> void:
 	# lean_root space -> skeleton space
 	var to_skel := skel.global_transform.affine_inverse() * lean_root.global_transform
-	var lean := 0.38 + clampf(_speed * 0.02, 0.0, 0.2) + sin(t * 9.0) * 0.05 * _wobble
+	var lean := 0.22 + clampf(_speed * 0.015, 0.0, 0.15) + sin(t * 9.0) * 0.05 * _wobble
 	var q_spine := Quaternion(Vector3.RIGHT, lean)
 	_set_rot("spine", q_spine)
 	_set_rot("hips", Quaternion.IDENTITY)
 	# Legs: ankle sits above the pedal
-	_ik_leg("n", to_skel * (pedal_r + Vector3(0, 0.16, 0.04)))
-	_ik_leg("p", to_skel * (pedal_l + Vector3(0, 0.16, 0.04)))
+	# Seated riding pose in model space (+Z = forward): thighs forward and a little down,
+	# knees bent, shins angled forward. Feet land near the footpegs.
+	for tag: String in ["n", "p"]:
+		var side := -1.0 if tag == "n" else 1.0
+		var a: Vector3 = _rest["thigh_" + tag]
+		var l1: float = a.distance_to(_rest["shin_" + tag])
+		var l2: float = (_rest["shin_" + tag] as Vector3).distance_to(_rest["foot_" + tag])
+		var thigh_dir := Vector3(side * 0.2, -0.38, 0.9).normalized()
+		var shin_dir := Vector3(side * 0.06, -0.93, 0.3).normalized()
+		_ik_leg(tag, a + thigh_dir * l1 + shin_dir * (l2 * 0.995))
 	# Arms: hands on the bars, flail when wobbling
 	var flail := clampf(_flail, 0.0, 1.0)
 	for side: float in [-1.0, 1.0]:
@@ -1071,7 +1083,8 @@ func _update_legs() -> void:
 	var pedal_l := hub + Vector3(-PEDAL_X, CRANK_LEN * c, CRANK_LEN * s)
 	var pedal_r := hub + Vector3(PEDAL_X, -CRANK_LEN * c, -CRANK_LEN * s)
 	if skel != null:
-		_pose_hero(pedal_l, pedal_r)
+		# Feet rest on the footpegs (motorised mech: no pedalling animation)
+		_pose_hero(Vector3(-peg.x, peg.y, peg.z), Vector3(peg.x, peg.y, peg.z))
 		return
 	_leg(Vector3(-0.1, HIP_Y, seat_z), pedal_l, thigh_l, shin_l, shoe_l)
 	_leg(Vector3(0.1, HIP_Y, seat_z), pedal_r, thigh_r, shin_r, shoe_r)
