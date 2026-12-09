@@ -1,6 +1,6 @@
 # Unicyclone — single race prototype (Godot 4.7)
 
-Pedal Power Games. Cadence-powered steampunk mech unicycle race: Harbour City — Dockside Run, 3 laps vs 5 rivals drawn each race from a roster of 7 (Jett, Knucks, Pixie, Diesel, Mika, Bean, Raz). Sunset City (sunset_track.gd) is kept for later.
+Pedal Power Games. Cadence-powered steampunk mech unicycle race: Harbour City — Dockside Run, 3 laps vs 5 rivals (Jett, Knucks, Pixie, Diesel, Mika); roster rotation kicks in when more than 5 exist. Sunset City (sunset_track.gd) is kept for later.
 
 ## Repo layout
 Upload every file flat to the repo root, except the workflow:
@@ -32,7 +32,7 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 ## Rival bikes (v0.8)
 bike_mono (Jett), bike_apoc (Knucks), bike_bunny (Pixie), bike_viking (Diesel), bike_koi (Mika):
 each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automatically
-(wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd. Raz and Bean still use the code-built mech.
+(wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd.
 
 ## Rival riders (v0.9)
 - `warrior.glb`: Diesel, the Viking (rides bike_viking). `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `biker.glb`: the flame biker as Jett (rides bike_mono). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc). Reduced to ~33k tris, auto-rigged with

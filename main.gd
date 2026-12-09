@@ -65,24 +65,6 @@ const RIVALS := [
 			"you_pass": ["Great line!"], "wobble": ["Oh! Are you okay?"], "final": ["Final lap, let's go!"],
 		},
 	},
-	{
-		"name": "BEAN", "paint": Color(0.74, 0.6, 0.24), "base_rpm": 77.0, "plate": "99",
-		"frame": Color(0.65, 0.6, 0.45), "accent": Color(0.4, 0.6, 0.25), "jacket": Color(0.95, 0.8, 0.25),
-		"pants": Color(0.3, 0.35, 0.6), "hair": Color(0.95, 0.5, 0.15), "hair_style": "beanie", "tag": Color(1.0, 0.9, 0.35),
-		"lines": {
-			"start": ["Is it supposed to hiss like that?"], "passes_you": ["Wait, I'm winning?!"],
-			"you_pass": ["Aw, beans."], "wobble": ["Me too! Me too!"], "final": ["Is it over yet?!"],
-		},
-	},
-	{
-		"name": "RAZ", "paint": Color(0.2, 0.27, 0.45), "base_rpm": 85.0, "plate": "7",
-		"frame": Color(0.55, 0.5, 0.55), "accent": Color(0.95, 0.75, 0.2), "jacket": Color(0.8, 0.12, 0.15),
-		"pants": Color(0.12, 0.12, 0.14), "hair": Color(0.2, 0.45, 0.95), "hair_style": "mohawk", "tag": Color(0.45, 0.65, 1.0),
-		"lines": {
-			"start": ["Hope your mech's insured."], "passes_you": ["Too slow! Too SLOW!"],
-			"you_pass": ["Enjoy it. It won't last."], "wobble": ["Ha! Wobble-cycle!"], "final": ["Last lap, last chance!"],
-		},
-	},
 ]
 
 # Grid slots (distance behind the line, lane). Player starts in slot PLAYER_SLOT.
