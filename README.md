@@ -23,3 +23,8 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 - Rider rig bones: hips, spine, chest, head, thigh/shin/foot_n|p, upperarm/forearm/hand_n|p (n = model −X side).
 - Legs are driven by cadence (two-bone IK to the pedals), hands IK to the handlebars, flail on wobble.
 - Fit constants live at the top of rider.gd (CHASSIS_HUB, CHASSIS_SEAT, CHASSIS_BARS, scales).
+
+## Sakura monowheel (v0.5)
+- `sakura_body.glb` + `sakura_wheel.glb`: the uploaded Sakura model reduced from 4M to ~59k triangles,
+  with the tyre cut out as its own mesh so it spins. Fit values live in GLB_MECHS in rider.gd.
+- Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.

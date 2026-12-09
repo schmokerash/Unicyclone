@@ -16,7 +16,7 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS }
 const PLAYER_CFG := {
 	"frame": Color(0.82, 0.62, 0.26), "accent": Color(0.55, 0.22, 0.14),
 	"jacket": Color(0.86, 0.16, 0.16), "pants": Color(0.16, 0.44, 0.54),
-	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING", "character": "rider",
+	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING", "character": "rider", "mech": "sakura",
 }
 
 const RIVALS := [
@@ -39,7 +39,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "13",
+		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "77", "mech": "sakura",
 		"frame": Color(0.8, 0.45, 0.4), "accent": Color(0.95, 0.35, 0.6), "jacket": Color(0.12, 0.1, 0.14),
 		"pants": Color(0.85, 0.4, 0.6), "hair": Color(1.0, 0.5, 0.75), "hair_style": "twin", "tag": Color(1.0, 0.55, 0.8),
 		"lines": {

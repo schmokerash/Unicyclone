@@ -24,6 +24,20 @@ var HIP_Y := 1.12
 var PEDAL_X := 0.17
 var mech_model := false
 var mech_kind := "art"
+var char_height := 1.65
+var crank_center := Vector3.ZERO   # pedal circle centre (lean_root space); defaults to the hub
+
+## Generated mech models: body + separately cut tyre that spins.
+## hub/r are in model units; everything else is in metres in rider space.
+const GLB_MECHS := {
+	"sakura": {
+		"body": "res://sakura_body.glb", "wheel": "res://sakura_wheel.glb",
+		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "r": 0.55,
+		"hip": Vector3(0.0, 1.05, 0.12), "bars": Vector3(0.316, 1.17, 0.0),
+		"crank": Vector3(0.0, 0.45, -0.2), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
+	},
+}
 
 # Code-built mech from the concept sheet
 const ART_R := 0.5          # wheel radius (m)
@@ -106,6 +120,10 @@ func setup(cfg: Dictionary) -> void:
 	lean_root = Node3D.new()
 	add_child(lean_root)
 	mech_kind = str(cfg.get("mech", "art"))
+	if GLB_MECHS.has(mech_kind):
+		var md: Dictionary = GLB_MECHS[mech_kind]
+		if not (ResourceLoader.exists(md["body"]) and ResourceLoader.exists(md["wheel"])):
+			mech_kind = "art"
 	if mech_kind == "glb" and not (ResourceLoader.exists("res://chassis.glb") and ResourceLoader.exists("res://wheel.glb")):
 		mech_kind = "art"
 	mech_model = mech_kind == "glb"
@@ -117,6 +135,18 @@ func setup(cfg: Dictionary) -> void:
 		seat_z = ART_SEAT_Z
 		bars = Vector3(0.3, 1.27, -0.1)
 		exhaust_pos = Vector3(0.13, 1.38, 0.98)
+	if GLB_MECHS.has(mech_kind):
+		var md: Dictionary = GLB_MECHS[mech_kind]
+		WHEEL_R = md["r"]
+		var hip: Vector3 = md["hip"]
+		HIP_Y = hip.y
+		seat_z = hip.z
+		bars = md["bars"]
+		crank_center = md["crank"]
+		CRANK_LEN = md["crank_len"]
+		PEDAL_X = md["pedal_x"]
+		exhaust_pos = md["exhaust"]
+		char_height = md["char_height"]
 	if mech_model:
 		var cs := CHASSIS_SCALE
 		WHEEL_R = CHASSIS_WHEEL_R * cs
@@ -129,15 +159,19 @@ func setup(cfg: Dictionary) -> void:
 		bars = Vector3(absf(g.x), g.y, g.z)
 		exhaust_pos = _chassis_to_rider(CHASSIS_EXHAUST)
 	var hub_pos := Vector3(0, WHEEL_R, 0)
+	if crank_center == Vector3.ZERO:
+		crank_center = hub_pos
 
 	wheel_pivot = Node3D.new()
 	wheel_pivot.position = hub_pos
 	lean_root.add_child(wheel_pivot)
 	crank_pivot = Node3D.new()
-	crank_pivot.position = hub_pos
+	crank_pivot.position = crank_center
 	lean_root.add_child(crank_pivot)
 
-	if mech_kind == "art":
+	if GLB_MECHS.has(mech_kind):
+		_build_glb_mech(GLB_MECHS[mech_kind])
+	elif mech_kind == "art":
 		_build_art_mech(cfg)
 	elif mech_model:
 		_build_mech_model()
@@ -797,6 +831,30 @@ func _chassis_to_rider(p: Vector3) -> Vector3:
 	return Vector3(-rel.z, rel.y + hub_r, rel.x)
 
 
+func _build_glb_mech(md: Dictionary) -> void:
+	var s: float = float(md["r"]) / float(md["r_model"])
+	var hub_m: Vector3 = md["hub"]
+	var rot := Basis(Vector3.UP, -PI / 2)        # model faces -X -> rider faces -Z
+	var body: Node3D = (load(md["body"]) as PackedScene).instantiate()
+	body.scale = Vector3.ONE * s
+	body.rotation = Vector3(0, -PI / 2, 0)
+	body.position = Vector3(0, WHEEL_R, 0) - rot * (hub_m * s)
+	lean_root.add_child(body)
+	_toonify(body, 0.0)
+	var wheel: Node3D = (load(md["wheel"]) as PackedScene).instantiate()
+	wheel.scale = Vector3.ONE * s
+	wheel.rotation = Vector3(0, -PI / 2, 0)
+	wheel.position = -(rot * (hub_m * s))
+	wheel_pivot.add_child(wheel)
+	_toonify(wheel, 0.0)
+	for side: float in [-1.0, 1.0]:
+		var st := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 0.6, 1), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
+		st.position = exhaust_pos + Vector3(0.06 * side, 0, 0)
+		st.emitting = true
+		lean_root.add_child(st)
+		steam.append(st)
+
+
 func _build_mech_model() -> void:
 	var cs := CHASSIS_SCALE
 	var chassis: Node3D = (load("res://chassis.glb") as PackedScene).instantiate()
@@ -856,7 +914,7 @@ func _build_hero(char_name: String) -> void:
 		hero = null
 		return
 	skel = found[0] as Skeleton3D
-	var k := CHAR_HEIGHT / CHAR_MODEL_HEIGHT
+	var k := char_height / CHAR_MODEL_HEIGHT
 	hero.scale = Vector3.ONE * k
 	hero.rotation = Vector3(0, PI, 0)
 	# rig hips (thigh heads) are at model y -0.05, z 0.03
@@ -969,7 +1027,7 @@ func say(text: String, seconds := 3.2) -> void:
 func _update_legs() -> void:
 	var c := cos(crank_angle)
 	var s := sin(crank_angle)
-	var hub := Vector3(0, WHEEL_R, 0)
+	var hub := crank_center
 	var pedal_l := hub + Vector3(-PEDAL_X, CRANK_LEN * c, CRANK_LEN * s)
 	var pedal_r := hub + Vector3(PEDAL_X, -CRANK_LEN * c, -CRANK_LEN * s)
 	if skel != null:
