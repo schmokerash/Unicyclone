@@ -11,7 +11,13 @@ const MECH_SPEED := 3.4           # display multiplier: 85 rpm reads ~105 km/h
 const FLOW_GRACE := 6.0           # seconds at the start with no flow drain
 const FLOW_SMOOTH_LIMIT := 16.0   # rpm/s change that still counts as "smooth"
 
-enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS }
+enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS, VIEWER }
+
+const VIEW_POS := Vector3(0, 400, 0)   # turntable floats high above the docks
+const BIKE_NAMES := {
+	"sakura": "SAKURA #77", "mono": "FLAME HOG", "apoc": "NO RULES", "bunny": "BAD BUNNY",
+	"viking": "VIKING", "koi": "KOI", "art": "SCRAP MECH",
+}
 
 const PLAYER_CFG := {
 	"frame": Color(0.82, 0.62, 0.26), "accent": Color(0.55, 0.22, 0.14),
@@ -124,6 +130,15 @@ var cyclones := 0
 var wobbles := 0
 var _autotest := false
 
+# rider viewer
+var turntable: Node3D
+var view_idx := 0
+var view_yaw := 0.7
+var view_pitch := 0.12
+var view_dist := 3.6
+var view_pedal := true
+var _view_idle := 0.0
+
 
 func _ready() -> void:
 	randomize()
@@ -155,6 +170,18 @@ func _ready() -> void:
 	hud.menu_pressed.connect(_go_menu)
 	hud.quit_pressed.connect(_go_menu)
 	hud.pedal_changed.connect(func(down: bool): cadence.sim_hold = down)
+	hud.riders_pressed.connect(_open_viewer)
+	hud.viewer_back.connect(_close_viewer)
+	hud.viewer_step.connect(func(dir: int): _view_select(view_idx + dir))
+	hud.viewer_pedal_toggled.connect(func():
+		view_pedal = not view_pedal
+		_view_select(view_idx))
+	hud.viewer_drag.connect(func(d: Vector2):
+		view_yaw -= d.x * 0.008
+		view_pitch = clampf(view_pitch + d.y * 0.005, -0.15, 1.1)
+		_view_idle = 0.0)
+	hud.viewer_zoom.connect(func(f: float): view_dist = clampf(view_dist * f, 1.4, 7.0))
+	_build_turntable()
 
 	_place_racers_on_grid()
 	_update_camera_menu(0.0)
@@ -167,6 +194,13 @@ func _ready() -> void:
 	await hud.play_splash()
 	cadence.try_auto_connect()
 	_go_menu()
+	if "--viewshot" in OS.get_cmdline_user_args():
+		_open_viewer()
+		for k in 3:
+			_view_select(k)
+			await get_tree().create_timer(0.5).timeout
+			get_viewport().get_texture().get_image().save_png(OS.get_user_data_dir() + "/view_%d.png" % k)
+		get_tree().quit()
 	if "--menushot" in OS.get_cmdline_user_args():
 		await get_tree().create_timer(0.6).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_user_data_dir() + "/menu.png")
@@ -283,6 +317,8 @@ func _process(delta: float) -> void:
 			_update_race(delta)
 		State.RESULTS:
 			_update_camera_menu(delta)
+		State.VIEWER:
+			_update_viewer(delta)
 
 
 func _update_menu(delta: float) -> void:
@@ -601,3 +637,90 @@ func _update_chase_camera(delta: float) -> void:
 	camera.look_at(look, Vector3.UP)
 	var target_fov := 62.0 + player.speed * 0.6 + (6.0 if player.boost_t > 0.0 else 0.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-delta * 3.0))
+
+
+# ---------------------------------------------------------------- rider viewer
+
+func _build_turntable() -> void:
+	turntable = Node3D.new()
+	turntable.position = VIEW_POS
+	turntable.visible = false
+	add_child(turntable)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.6
+	cm.bottom_radius = 1.7
+	cm.height = 0.12
+	cm.radial_segments = 48
+	disc.mesh = cm
+	disc.position.y = -0.06
+	disc.material_override = Rider.toon_material(Color(0.16, 0.14, 0.18), false)
+	turntable.add_child(disc)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.6
+	tm.outer_radius = 1.66
+	tm.rings = 64
+	ring.mesh = tm
+	var neon := StandardMaterial3D.new()
+	neon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	neon.albedo_color = Color(1.6, 0.4, 1.0)
+	ring.material_override = neon
+	turntable.add_child(ring)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(1.5, 2.5, 2.5)
+	fill.omni_range = 8.0
+	fill.light_energy = 0.8
+	turntable.add_child(fill)
+
+
+func _view_list() -> Array:
+	var list: Array = [player]
+	list.append_array(roster)
+	return list
+
+
+func _open_viewer() -> void:
+	state = State.VIEWER
+	cadence.use_sim = false
+	turntable.visible = true
+	hud.show_screen("viewer")
+	_view_select(view_idx)
+
+
+func _view_select(i: int) -> void:
+	var list := _view_list()
+	_place_racers_on_grid()   # put everyone back first
+	for r: Racer in list:
+		r.model.visible = true
+	view_idx = posmod(i, list.size())
+	var r: Racer = list[view_idx]
+	r.model.transform = Transform3D(Basis.IDENTITY, VIEW_POS)
+	if r.model.name_tag != null:
+		r.model.name_tag.visible = false
+	r.model.bubble.visible = false
+	var cfg: Dictionary = PLAYER_CFG if r.is_player else RIVALS[view_idx - 1]
+	var bike: String = BIKE_NAMES.get(str(cfg.get("mech", "art")), "MECH")
+	hud.set_viewer_info(r.name, bike, view_pedal)
+
+
+func _close_viewer() -> void:
+	turntable.visible = false
+	_pick_field()
+	_place_racers_on_grid()
+	_go_menu()
+
+
+func _update_viewer(delta: float) -> void:
+	var r: Racer = _view_list()[view_idx]
+	r.model.transform = Transform3D(Basis.IDENTITY, VIEW_POS)
+	var rpm := 70.0 if view_pedal else 0.0
+	r.model.animate(delta, 0.0, rpm, 0.0, 0.0, 0.0)
+	_view_idle += delta
+	if _view_idle > 3.0:
+		view_yaw += delta * 0.25   # slow auto-spin when left alone
+	var target := VIEW_POS + Vector3(0, 0.95, 0)
+	var dir := Vector3(sin(view_yaw) * cos(view_pitch), sin(view_pitch), cos(view_yaw) * cos(view_pitch))
+	camera.global_position = target + dir * view_dist
+	camera.look_at(target, Vector3.UP)
+	camera.fov = 45.0

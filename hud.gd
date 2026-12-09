@@ -10,6 +10,12 @@ signal again_pressed
 signal menu_pressed
 signal quit_pressed
 signal pedal_changed(down: bool)
+signal riders_pressed
+signal viewer_drag(delta: Vector2)
+signal viewer_zoom(factor: float)
+signal viewer_step(dir: int)
+signal viewer_pedal_toggled
+signal viewer_back
 
 const PINK := Color(1.0, 0.25, 0.6)
 const CYAN := Color(0.3, 0.95, 1.0)
@@ -23,6 +29,12 @@ var splash: Control
 var menu: Control
 var race: Control
 var results: Control
+var viewer: Control
+var view_name: Label
+var view_bike: Label
+var view_pedal_btn: Button
+var _touches := {}
+var _pinch_dist := 0.0
 
 # menu widgets
 var menu_sub: Label
@@ -68,6 +80,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_race()
 	_build_results()
+	_build_viewer()
 	_build_splash()
 	show_screen("splash")
 
@@ -158,6 +171,7 @@ func show_screen(which: String) -> void:
 	menu.visible = which == "menu"
 	race.visible = which == "race"
 	results.visible = which == "results"
+	viewer.visible = which == "viewer"
 
 
 # ---------------------------------------------------------------- splash
@@ -240,6 +254,10 @@ func _build_menu() -> void:
 	col1.add_child(_label("UNICYCLONE", 44, YELLOW, 12))
 	menu_sub = _label("HARBOUR CITY · DOCKSIDE RUN", 18, CYAN, 6)
 	col1.add_child(menu_sub)
+	var riders_btn := _button("RIDERS", 20)
+	riders_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	riders_btn.pressed.connect(func(): riders_pressed.emit())
+	col1.add_child(riders_btn)
 
 	var col2 := VBoxContainer.new()
 	col2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -638,6 +656,113 @@ func show_results(data: Dictionary) -> void:
 		lines += "%s  %s   %s\n" % [ordinal(i + 1), s.get("name", "?"), s.get("time", "")]
 	res_table.text = lines
 	show_screen("results")
+
+
+# ---------------------------------------------------------------- rider viewer
+
+func _build_viewer() -> void:
+	viewer = Control.new()
+	viewer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	viewer.mouse_filter = Control.MOUSE_FILTER_STOP
+	viewer.gui_input.connect(_on_viewer_input)
+	root.add_child(viewer)
+
+	var info := VBoxContainer.new()
+	info.position = Vector2(30, 20)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewer.add_child(info)
+	view_name = _label("YOU", 64, YELLOW, 14)
+	info.add_child(view_name)
+	view_bike = _label("SAKURA #77", 28, CYAN, 8)
+	info.add_child(view_bike)
+	var hint := _label("Drag to spin  ·  pinch or +/- to zoom", 20, Color.WHITE, 6)
+	info.add_child(hint)
+
+	var back := _button("BACK", 26)
+	back.anchor_left = 1.0
+	back.anchor_right = 1.0
+	back.offset_left = -190
+	back.offset_right = -24
+	back.offset_top = 20
+	back.offset_bottom = 76
+	back.pressed.connect(func(): viewer_back.emit())
+	viewer.add_child(back)
+
+	var zoom := VBoxContainer.new()
+	zoom.anchor_left = 1.0
+	zoom.anchor_right = 1.0
+	zoom.anchor_top = 0.5
+	zoom.anchor_bottom = 0.5
+	zoom.offset_left = -110
+	zoom.offset_right = -24
+	zoom.offset_top = -80
+	zoom.add_theme_constant_override("separation", 12)
+	viewer.add_child(zoom)
+	var zin := _button("+", 40)
+	zin.pressed.connect(func(): viewer_zoom.emit(0.82))
+	zoom.add_child(zin)
+	var zout := _button("−", 40)
+	zout.pressed.connect(func(): viewer_zoom.emit(1.22))
+	zoom.add_child(zout)
+
+	var bar := HBoxContainer.new()
+	bar.anchor_left = 0.5
+	bar.anchor_right = 0.5
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_left = -300
+	bar.offset_right = 300
+	bar.offset_top = -100
+	bar.offset_bottom = -24
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 24)
+	viewer.add_child(bar)
+	var prev := _button("◀", 36)
+	prev.pressed.connect(func(): viewer_step.emit(-1))
+	bar.add_child(prev)
+	view_pedal_btn = _button("PEDAL: ON", 26)
+	view_pedal_btn.pressed.connect(func(): viewer_pedal_toggled.emit())
+	bar.add_child(view_pedal_btn)
+	var nxt := _button("▶", 36)
+	nxt.pressed.connect(func(): viewer_step.emit(1))
+	bar.add_child(nxt)
+
+
+func set_viewer_info(rider_name: String, bike: String, pedal_on: bool) -> void:
+	view_name.text = rider_name
+	view_bike.text = bike
+	view_pedal_btn.text = "PEDAL: ON" if pedal_on else "PEDAL: OFF"
+
+
+func _on_viewer_input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		var t := ev as InputEventScreenTouch
+		if t.pressed:
+			_touches[t.index] = t.position
+		else:
+			_touches.erase(t.index)
+		_pinch_dist = 0.0
+	elif ev is InputEventScreenDrag:
+		var d := ev as InputEventScreenDrag
+		_touches[d.index] = d.position
+		if _touches.size() >= 2:
+			var pts: Array = _touches.values()
+			var dist: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+			if _pinch_dist > 0.0 and dist > 1.0:
+				viewer_zoom.emit(_pinch_dist / dist)
+			_pinch_dist = dist
+		else:
+			viewer_drag.emit(d.relative)
+	elif ev is InputEventMouseMotion:
+		var m := ev as InputEventMouseMotion
+		if m.button_mask & MOUSE_BUTTON_MASK_LEFT and DisplayServer.is_touchscreen_available() == false:
+			viewer_drag.emit(m.relative)
+	elif ev is InputEventMouseButton:
+		var b := ev as InputEventMouseButton
+		if b.pressed and b.button_index == MOUSE_BUTTON_WHEEL_UP:
+			viewer_zoom.emit(0.9)
+		elif b.pressed and b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			viewer_zoom.emit(1.1)
 
 
 # ---------------------------------------------------------------- utils
