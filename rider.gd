@@ -84,6 +84,14 @@ const ART_SEAT_Z := 0.24
 var seat_z := 0.02
 var bars := Vector3(0.17, 1.06, -0.08)
 
+## Characters generated already in a seated riding pose: mounted rigidly, no rig needed.
+## unit = metres per model unit (from head size vs the standing model); contact = the point
+## that rests on the saddle, in model units (model faces +Z).
+const SEATED := {
+	"knucks_seated": {"file": "res://knucks_seated.glb", "unit": 0.724, "contact": Vector3(0.0, -0.22, -0.15)},
+}
+var seated_model: Node3D
+
 # Skinned hero character
 var hero: Node3D
 var skel: Skeleton3D
@@ -370,7 +378,9 @@ func setup(cfg: Dictionary) -> void:
 		_part(upper, m_skin, a, Vector3(0.0, -0.46, 0), Vector3.ZERO)
 		_part(hand, m_dark, a, Vector3(0.0, -0.66, 0), Vector3.ZERO)
 
-	if cfg.has("character"):
+	if cfg.has("seated") and SEATED.has(str(cfg["seated"])) and ResourceLoader.exists(SEATED[str(cfg["seated"])]["file"]):
+		_build_seated(SEATED[str(cfg["seated"])])
+	elif cfg.has("character"):
 		if cfg.has("char_height"):
 			char_height = float(cfg["char_height"])
 		_build_hero(str(cfg["character"]))
@@ -944,6 +954,21 @@ func _toonify(root: Node, outline := 0.02) -> void:
 				o.set_shader_parameter("thickness", outline)
 				m.next_pass = o
 			mi.set_surface_override_material(si, m)
+
+
+func _build_seated(sd: Dictionary) -> void:
+	seated_model = (load(sd["file"]) as PackedScene).instantiate()
+	var u: float = sd["unit"]
+	var contact: Vector3 = sd["contact"]
+	seated_model.scale = Vector3.ONE * u
+	seated_model.rotation = Vector3(0, PI, 0)
+	var seat_point := Vector3(0, HIP_Y - 0.08, seat_z)   # saddle top
+	seated_model.position = seat_point - Basis(Vector3.UP, PI) * (contact * u)
+	lean_root.add_child(seated_model)
+	_toonify(seated_model, 0.012)
+	torso_root.visible = false
+	for n in [thigh_l, thigh_r, shin_l, shin_r, shoe_l, shoe_r]:
+		(n as Node3D).visible = false
 
 
 func _build_hero(char_name: String) -> void:

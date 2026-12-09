@@ -38,3 +38,8 @@ each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automati
 - `warrior.glb`: Diesel, the Viking (rides bike_viking). `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `biker.glb`: the flame biker as Jett (rides bike_mono). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc). Reduced to ~33k tris, auto-rigged with
   per-character landmarks (see autorig config in the commit message). Riders with `"character"` in
   their cfg get the skinned model + IK; others keep the block body.
+
+## Seated rider models (v0.17)
+Characters generated already in a riding pose are mounted rigidly (no rig, no deformation).
+`knucks_seated.glb` (Knucks): ~39k tris, scale 0.724 m/unit (from head size vs his standing model),
+saddle contact point (0, -0.22, -0.15) in model units. Add more via SEATED in rider.gd + `"seated"` in the rider cfg.
