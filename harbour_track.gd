@@ -48,12 +48,13 @@ func setup_environment(parent: Node) -> DirectionalLight3D:
 	var sky := Sky.new()
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://harbour_sky.gdshader")
+	sky_mat.set_shader_parameter("pano", load("res://harbour_sky.jpg"))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.92
@@ -62,16 +63,16 @@ func setup_environment(parent: Node) -> DirectionalLight3D:
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.66, 0.75, 0.86)
-	env.fog_density = 0.0012
+	env.fog_light_color = Color(0.74, 0.3, 0.22)   # matches the painted horizon haze
+	env.fog_density = 0.0022
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 1.35
-	sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(140.0), 0)
+	sun.light_color = Color(1.0, 0.74, 0.5)   # low golden-hour sun
+	sun.light_energy = 1.45
+	sun.rotation = Vector3(deg_to_rad(-16.0), deg_to_rad(140.0), 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	parent.add_child(sun)
@@ -89,7 +90,7 @@ func _dress() -> void:
 	_build_barriers()
 	_build_poles()
 	_build_start_area()
-	_build_skyline()
+	# 3D skyline removed in v0.25: the painted sky panorama has its own skyline.
 	_build_blimp()
 
 
@@ -101,7 +102,11 @@ func _build_water() -> void:
 	pm.size = Vector2(4000, 4000)
 	w.mesh = pm
 	w.position = Vector3(0, water_y, 0)
-	w.material_override = _shader_mat("res://water.gdshader")
+	var wm := _shader_mat("res://water.gdshader")
+	wm.set_shader_parameter("deep", Color(0.16, 0.09, 0.1))
+	wm.set_shader_parameter("shallow", Color(0.34, 0.17, 0.14))
+	wm.set_shader_parameter("glint", Color(1.0, 0.78, 0.5))
+	w.material_override = wm
 	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(w)
 
