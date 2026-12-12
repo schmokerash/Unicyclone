@@ -108,3 +108,7 @@ Only use roundwheel.py on genuinely oval tyres (Diesel/Magnus).
 
 ## v0.34
 Thorne model replaced with Ash's fixed export (twin rear exhausts); hub/radius re-measured, not rounded.
+
+## v0.35
+Pixie is now a combined rider+bike model (`pixie_combo.glb`, ~145k tris, 2K, tyre as made — already round).
+Old `bike_bunny.glb` and `bunnygirl.glb` removed.

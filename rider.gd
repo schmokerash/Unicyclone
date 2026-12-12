@@ -53,6 +53,13 @@ const GLB_MECHS := {
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.36, 0.94), "char_height": 1.8,
 	},
+	"pixie_combo": {
+		"body": "res://pixie_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.354, 0.098), "r_model": 0.605, "tyre_hw": 0.147, "r": 0.605,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(0.0, 0.91, 0.81), "char_height": 1.65,
+	},
 	"koi_combo": {
 		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
 		"hub": Vector3(0.0, -0.432, 0.185), "r_model": 0.518, "tyre_hw": 0.142, "r": 0.539,
@@ -73,13 +80,6 @@ const GLB_MECHS := {
 		"hip": Vector3(0.0, 0.990, 0.400), "bars": Vector3(0.300, 1.170, 0.120),
 		"peg": Vector3(0.300, 0.355, -0.200), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 1.169, 0.767), "char_height": 1.75,
-	},
-	"bunny": {
-		"body": "res://bike_bunny.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.183, -0.104, 0.000), "r_model": 0.828, "tyre_hw": 0.200, "r": 0.606,
-		"hip": Vector3(0.0, 0.990, 0.330), "bars": Vector3(0.320, 1.170, 0.030),
-		"peg": Vector3(0.320, 0.330, 0.300), "crank_len": 0.08, "pedal_x": 0.280,
-		"exhaust": Vector3(0.000, 0.934, 0.825), "char_height": 1.75,
 	},
 	"viking": {
 		"body": "res://bike_viking.glb", "wheel": "", "yaw": PI,
