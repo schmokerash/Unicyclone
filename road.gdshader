@@ -3,6 +3,9 @@ render_mode diffuse_toon, specular_schlick_ggx;
 
 // UV.x runs 0..1 across the road, UV.y is distance along the track in metres.
 uniform vec3 asphalt : source_color = vec3(0.17, 0.14, 0.21);
+uniform sampler2D asphalt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_tex = false;     // Ash's painted cracked asphalt (v0.30)
+uniform float tex_tile = 8.0;     // metres per repeat
 uniform vec3 line_color : source_color = vec3(0.98, 0.9, 0.7);
 uniform vec3 curb_a : source_color = vec3(0.95, 0.93, 0.9);
 uniform vec3 curb_b : source_color = vec3(0.95, 0.18, 0.38);
@@ -29,6 +32,9 @@ void fragment() {
 	vec2 uv = UV;
 	float n = hash(floor(uv * vec2(60.0, 3.0)));
 	vec3 col = asphalt * (0.9 + 0.15 * n);
+	if (use_tex) {
+		col = texture(asphalt_tex, vec2(uv.x * road_width, uv.y) / tex_tile).rgb * 1.05;
+	}
 
 	// Lane dashes
 	float dash = step(fract(uv.y / 6.0), 0.5);

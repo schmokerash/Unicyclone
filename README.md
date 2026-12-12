@@ -82,3 +82,9 @@ only Ash's art remains, plus the functional FINISH sign. The start-area banner p
 Wheel spray removed; exhaust steam only while boosting. Fake wheel spin for the fused-tyre models:
 `wheel_blur.gdshader` streak discs on both tyre sidewalls plus a streak shell over the tread
 (`tyre_hw` per bike in GLB_MECHS), speed-capped so it never strobes, smearing into blur arcs when fast.
+
+## v0.30: Ash's painted textures
+`tex_corrugated/shutter/brick/container/concrete/asphalt/steel.jpg` (edge-blended to tile, 1024²).
+`warehouse.gdshader` wraps sheds (corrugated, tinted per shed; 35% brick, untinted) with shutter doors, and
+containers; `road.gdshader` uses the asphalt; new `ground.gdshader` (world-projected concrete for walkways,
+quays, quay wall) and `steel.gdshader` (box-projected riveted steel for cranes, bridge, gantry, posts, poles, ship).

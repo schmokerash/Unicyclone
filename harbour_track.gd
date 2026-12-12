@@ -129,18 +129,17 @@ func _build_docks() -> void:
 	road.set_shader_parameter("curb_a", Color(0.92, 0.92, 0.9))
 	road.set_shader_parameter("curb_b", Color(0.95, 0.55, 0.12))
 	road.set_shader_parameter("puddles", 0.75)
+	road.set_shader_parameter("asphalt_tex", load("res://tex_asphalt.jpg"))
+	road.set_shader_parameter("use_tex", true)
 	var half := ROAD_W * 0.5
 	_ribbon(-half, half, 0.02, 0.02, road, true)
-	var kerb := Rider.toon_material(Color(0.66, 0.65, 0.63), false)
-	kerb.roughness = 0.35
+	var kerb := _ground("res://tex_concrete.jpg", 4.0, Color(1.0, 1.0, 1.0))
 	_ribbon(half, half + WALK_W, 0.16, 0.16, kerb)
 	_ribbon(-half - WALK_W, -half, 0.16, 0.16, kerb)
-	var quay := Rider.toon_material(Color(0.5, 0.49, 0.47), false)
-	quay.roughness = 0.5
+	var quay := _ground("res://tex_concrete.jpg", 6.5, Color(0.86, 0.85, 0.83))
 	_ribbon(half + WALK_W, QUAY_W, 0.1, 0.1, quay)
 	_ribbon(-QUAY_W, -half - WALK_W, 0.1, 0.1, quay)
-	var wall := Rider.toon_material(Color(0.36, 0.36, 0.37), false)
-	wall.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wall := _ground("res://tex_concrete.jpg", 5.0, Color(0.6, 0.6, 0.62))
 	_skirt(QUAY_W, water_y - 2.0, wall)
 	_skirt(-QUAY_W, water_y - 2.0, wall)
 	# yellow quay-edge line
@@ -154,6 +153,8 @@ func _build_docks() -> void:
 func _build_yards() -> void:
 	var sheds_x: Array = []
 	var sheds_c: Array = []
+	var brick_x: Array = []
+	var brick_c: Array = []
 	var box_x: Array = []
 	var box_c: Array = []
 	var barrel_x: Array = []
@@ -180,8 +181,13 @@ func _build_yards() -> void:
 				if not (_clear_of_track(p, rad) and _clear_of_track(p + f * w * 0.5, rad) and _clear_of_track(p - f * w * 0.5, rad)):
 					continue
 				var b := _scaled(Basis.looking_at(f, Vector3.UP), Vector3(dep, h, w))
-				sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
-				sheds_c.append(WAREHOUSE_COLS[_rng.randi() % WAREHOUSE_COLS.size()])
+				var shed_col: Color = WAREHOUSE_COLS[_rng.randi() % WAREHOUSE_COLS.size()]
+				if _rng.randf() < 0.35:
+					brick_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
+					brick_c.append(Color(_rng.randf(), _rng.randf(), _rng.randf()))   # only offsets the texture
+				else:
+					sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
+					sheds_c.append(shed_col)
 				_shed_decals(c, r * side, f, off - dep * 0.5, h, w)
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
@@ -210,10 +216,23 @@ func _build_yards() -> void:
 					barrel_c.append([Color(0.55, 0.25, 0.15), Color(0.2, 0.35, 0.6), Color(0.85, 0.65, 0.15)][_rng.randi() % 3])
 		d += chunk
 	var shed_mat := _shader_mat("res://warehouse.gdshader")
+	shed_mat.set_shader_parameter("wall_tex", load("res://tex_corrugated.jpg"))
+	shed_mat.set_shader_parameter("door_tex", load("res://tex_shutter.jpg"))
+	shed_mat.set_shader_parameter("roof_tex", load("res://tex_corrugated.jpg"))
 	_multimesh(BoxMesh.new(), shed_mat, sheds_x, sheds_c)
+	var brick_mat := _shader_mat("res://warehouse.gdshader")
+	brick_mat.set_shader_parameter("wall_tex", load("res://tex_brick.jpg"))
+	brick_mat.set_shader_parameter("door_tex", load("res://tex_shutter.jpg"))
+	brick_mat.set_shader_parameter("roof_tex", load("res://tex_corrugated.jpg"))
+	brick_mat.set_shader_parameter("tint", 0.0)
+	brick_mat.set_shader_parameter("tile", 6.5)
+	if not brick_x.is_empty():
+		_multimesh(BoxMesh.new(), brick_mat, brick_x, brick_c)
 	var box_mat := _shader_mat("res://warehouse.gdshader")
 	box_mat.set_shader_parameter("doors", false)
-	box_mat.set_shader_parameter("rib", 3.0)
+	box_mat.set_shader_parameter("wall_tex", load("res://tex_container.jpg"))
+	box_mat.set_shader_parameter("roof_tex", load("res://tex_container.jpg"))
+	box_mat.set_shader_parameter("tile", 2.6)
 	_multimesh(BoxMesh.new(), box_mat, box_x, box_c)
 	var barrel := CylinderMesh.new()
 	barrel.top_radius = 0.3
@@ -252,9 +271,9 @@ func _bridge_guess() -> float:
 # ---------------------------------------------------------------- cranes + ship
 
 func _build_cranes() -> void:
-	var steel := Rider.toon_material(Color(0.86, 0.42, 0.16), false)
-	var dark := Rider.toon_material(Color(0.2, 0.18, 0.18), false)
-	var house := Rider.toon_material(Color(0.82, 0.8, 0.75), false)
+	var steel := _steel(Color(1.0, 1.0, 1.0))
+	var dark := _steel(Color(0.35, 0.33, 0.33))
+	var house := _steel(Color(0.85, 0.85, 0.85), 2.0)
 	var cable := Rider.toon_material(Color(0.1, 0.1, 0.1), false)
 	var count := 6
 	for i in count:
@@ -306,9 +325,9 @@ func _build_ship() -> void:
 	var root := Node3D.new()
 	root.transform = Transform3D(Basis.looking_at(f, Vector3.UP), Vector3(c.x, water_y, c.z) + out * (QUAY_W + 22.0))
 	add_child(root)
-	var hull := Rider.toon_material(Color(0.2, 0.24, 0.3), false)
-	var red := Rider.toon_material(Color(0.62, 0.16, 0.12), false)
-	var white := Rider.toon_material(Color(0.9, 0.88, 0.84), false)
+	var hull := _steel(Color(0.36, 0.38, 0.42), 6.0)
+	var red := _steel(Color(0.85, 0.42, 0.36), 6.0)
+	var white := _ground("res://tex_corrugated.jpg", 6.0, Color(1.0, 1.0, 1.0))
 	_box(root, Vector3(22.0, 5.0, 120.0), Vector3(0, 1.0, 0), red)
 	_box(root, Vector3(22.2, 9.0, 118.0), Vector3(0, 7.5, 0), hull)
 	_box(root, Vector3(18.0, 16.0, 16.0), Vector3(0, 20.0, 46.0), white)
@@ -334,8 +353,8 @@ func _build_bridge() -> void:
 	var c := pos_at(_bridge_d)
 	var f := forward_at(_bridge_d)
 	var r := right_at(_bridge_d)
-	var steel := Rider.toon_material(Color(0.42, 0.3, 0.26), false)
-	var dark := Rider.toon_material(Color(0.22, 0.2, 0.2), false)
+	var steel := _steel(Color(0.75, 0.62, 0.56))
+	var dark := _steel(Color(0.32, 0.3, 0.3))
 	var root := Node3D.new()
 	root.transform = Transform3D(Basis.looking_at(r, Vector3.UP), c)
 	add_child(root)
@@ -438,7 +457,9 @@ func _build_poles() -> void:
 			flag_i += 1
 		d += 26.0
 		flip = -flip
-	_multimesh(BoxMesh.new(), _vc_toon(), px, pc)
+	var pole_mat := _steel(Color(1.0, 1.0, 1.0), 2.0)
+	pole_mat.set_shader_parameter("use_color", true)
+	_multimesh(BoxMesh.new(), pole_mat, px, pc)
 	for pair: Array in [["res://deco_flag_crown.png", crown_x], ["res://deco_flag_bat.png", bat_x]]:
 		var tex: Texture2D = load(pair[0])
 		var qm := QuadMesh.new()
@@ -456,7 +477,7 @@ func _build_start_area() -> void:
 	var r := right_at(0.0)
 	var c := pos_at(0.0)
 	var sb := Basis.looking_at(f, Vector3.UP)
-	var rust := Rider.toon_material(Color(0.5, 0.3, 0.22), false)
+	var rust := _steel(Color(0.8, 0.7, 0.66), 2.0)
 
 	var gantry := Node3D.new()
 	gantry.transform = Transform3D(sb, c)
@@ -664,8 +685,8 @@ func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: flo
 func _build_billboards() -> void:
 	var boards := ["res://deco_bb_piston.jpg", "res://deco_bb_blacktide.jpg"]
 	var mats := [_card_mat(boards[0]), _card_mat(boards[1])]
-	var post := Rider.toon_material(Color(0.3, 0.24, 0.2), false)
-	var back := Rider.toon_material(Color(0.16, 0.15, 0.15), false)
+	var post := _steel(Color(0.6, 0.52, 0.48), 2.0)
+	var back := _steel(Color(0.3, 0.28, 0.28), 2.0)
 	var placed := 0
 	for frac: float in [0.12, 0.27, 0.42, 0.57, 0.72, 0.88]:
 		var d := length * frac
@@ -735,3 +756,21 @@ func _build_road_stains() -> void:
 		var b := Basis(xa, Vector3.UP.cross(xa).normalized(), Vector3.UP)
 		_deco(nm, Transform3D(b, p), hh, true)
 		d += step
+
+
+# ---------------------------------------------------------------- painted textures (v0.30)
+
+func _steel(tint: Color, tile := 3.0) -> ShaderMaterial:
+	var m := _shader_mat("res://steel.gdshader")
+	m.set_shader_parameter("tex", load("res://tex_steel.jpg"))
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("tile", tile)
+	return m
+
+
+func _ground(path: String, tile: float, tint: Color) -> ShaderMaterial:
+	var m := _shader_mat("res://ground.gdshader")
+	m.set_shader_parameter("tex", load(path))
+	m.set_shader_parameter("tile", tile)
+	m.set_shader_parameter("tint", tint)
+	return m
