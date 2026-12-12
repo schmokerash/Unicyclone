@@ -122,3 +122,10 @@ Old `bike_bunny.glb` and `bunnygirl.glb` removed.
 ## v0.37
 Ravi is now a combined rider+bike model (`ravi_combo.glb`, 4K colour). Old `bike_apoc.glb`, `knucks_seated.glb`
 and `nomad.glb` removed — every racer is now a single combined Meshy model.
+
+## v0.38: shop fronts, graffiti and rider posters
+- Shop fronts (`shop_arcade.jpg`, `shop_noodle.png`, `shop_inkiron.png`, `shop_pawn.png`; sky/white backgrounds
+  removed) stand on the pavement of four long, tall warehouses.
+- Atlas now 2048×4096 with 69 sprites: DOCKSIDE wall piece, Kings crew tags, vampire crew tags, scrawl tags and
+  all six rider posters. Wall decals: a big crew piece mid-wall (vampire tags on Thorne's turf, 50–80% of the lap,
+  Kings/DOCKSIDE elsewhere), rider poster runs (Thorne's dominate his turf), scrawl at hand height.

@@ -32,6 +32,12 @@ var _train_t := 0.0
 var _bridge_d := 0.0
 var _graffiti_used := 0
 var _scrapkings := 0
+var _shops := 0
+# Ash's shop fronts (v0.38): [texture, width / height]
+const SHOPS := [
+	["res://shop_arcade.jpg", 1.5], ["res://shop_noodle.png", 1.5],
+	["res://shop_inkiron.png", 1536.0 / 864.0], ["res://shop_pawn.png", 1.5],
+]
 
 # Ash's generated signage and decals (v0.27). Small pieces live in one atlas (deco_atlas.png,
 # rects in DecoAtlas) and are merged into two meshes: one for walls, one for road stains.
@@ -188,7 +194,7 @@ func _build_yards() -> void:
 				else:
 					sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
 					sheds_c.append(shed_col)
-				_shed_decals(c, r * side, f, off - dep * 0.5, h, w)
+				_shed_decals(c, r * side, f, off - dep * 0.5, h, w, mid / length)
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
 				var cols := int((chunk - 4.0) / 6.6)
@@ -646,35 +652,71 @@ func _deco_flush() -> void:
 
 ## Posters, crests, stencils, stickers and rust streaks on a warehouse wall facing the road.
 ## away points from the road into the wall; the wall face is face_off from the road centre.
-func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: float, w: float) -> void:
+func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: float, w: float, frac := 0.0) -> void:
 	# Sprite basis: z faces the road (-away), y up, x = y cross z so the art is not mirrored.
 	var zf := -away.normalized()
 	var wall := Basis(Vector3.UP.cross(zf).normalized(), Vector3.UP, zf)
 	var layer := 0.0
 	var items: Array = []    # [name, along, y, height]
+	# The vampire crew owns the back half of the lap (same stretch as the bat flags).
+	var bat_turf := frac > 0.5 and frac < 0.8
+	# v0.38: one of Ash's shop fronts on a few long, tall sheds, standing on the pavement
+	var shop_half := 0.0
+	if _shops < SHOPS.size() and h >= 8.5 and w >= 18.0 and _rng.randf() < 0.45:
+		var shop: Array = SHOPS[_shops]
+		_shops += 1
+		var sw := minf(12.0, w * 0.5)
+		var sh := sw / float(shop[1])
+		shop_half = sw * 0.5
+		var mat := _card_mat(shop[0])
+		mat.albedo_color = Color(1.0, 0.94, 0.88)
+		_card(self, mat, Vector2(sw, sh), Transform3D(wall, c + away * (face_off - 0.05) + Vector3(0, 0.1 + sh * 0.5, 0)))
 	for k in _rng.randi_range(1, 3):
 		var rh := _rng.randf_range(3.0, 5.5)
 		items.append(["rust_%d" % _rng.randi_range(0, 10), _rng.randf_range(-w * 0.45, w * 0.45), h - rh * 0.5 - 0.1, rh])
-	if h > 11.0 and _scrapkings < 2 and _rng.randf() < 0.5:
+	if shop_half == 0.0 and h > 11.0 and _scrapkings < 2 and _rng.randf() < 0.5:
 		_scrapkings += 1
 		items.append(["scrapking", 0.0, h - 3.2, 4.6])
+	# Big graffiti in the middle of the wall (when there is no shop there)
+	if shop_half == 0.0 and _rng.randf() < 0.7:
+		var gy := minf(h * 0.45, 4.2)
+		if bat_turf:
+			items.append([["vamp_bite", "vamp_bat", "vamp_mouth", "vamp_fangs"][_rng.randi() % 4], _rng.randf_range(-1.5, 1.5), gy, _rng.randf_range(3.0, 3.8)])
+		elif w >= 16.0 and _rng.randf() < 0.3:
+			items.append(["graf_dockside", 0.0, gy, 3.4])
+		else:
+			items.append([["kings_crown", "kings_wheel", "kings_kings", "kings_77"][_rng.randi() % 4], _rng.randf_range(-1.5, 1.5), gy, _rng.randf_range(2.6, 3.4)])
+	# Street level at either end: rider poster runs, crew stencils, signs, stickers
 	for end: float in [-1.0, 1.0]:
-		var along := end * w * _rng.randf_range(0.22, 0.36)
+		var along := end * maxf(w * _rng.randf_range(0.22, 0.36), shop_half + 2.0)
+		if absf(along) > w * 0.46:
+			continue
 		var roll := _rng.randf()
-		if roll < 0.35:
-			var n := _rng.randi_range(1, 3)
+		if roll < 0.45:
+			var n := _rng.randi_range(2, 4)
 			for k in n:
-				items.append(["poster", along + (k - (n - 1) * 0.5) * 2.5, 2.6, 3.3])
-		elif roll < 0.55:
+				var pn: String
+				if bat_turf and _rng.randf() < 0.6:
+					pn = "poster_thorne"
+				else:
+					pn = ["poster", "poster_sakura", "poster_ravi", "poster_pixie", "poster_magnus", "poster_mika", "poster_thorne"][_rng.randi() % 7]
+				items.append([pn, along + (k - (n - 1) * 0.5) * 2.4, 2.6, 3.2])
+		elif roll < 0.6:
 			items.append(["crest", along, 3.6, 4.6])
 		elif roll < 0.7:
 			items.append(["hazard_seven", along, 3.8, 4.6])
-		elif roll < 0.82:
+		elif roll < 0.8:
 			items.append([["hazard_danger", "hazard_noentry"][_rng.randi() % 2], along, 2.2, 1.6])
 		else:
 			for k in _rng.randi_range(2, 4):
-				var sn: String = "sticker_" + ["flame", "koi", "bunny", "viking", "crown", "piston"][_rng.randi() % 6]
+				var sn: String = "sticker_" + ["koi", "bunny", "viking", "crown", "piston"][_rng.randi() % 5]
 				items.append([sn, along + _rng.randf_range(-1.6, 1.6), _rng.randf_range(1.0, 2.6), 0.9])
+	# Scrawl: small tags dotted along the wall at hand height
+	for k in _rng.randi_range(1, 4):
+		var tn: String = "scrawl_" + ["arrows", "stars", "heart", "skull", "toy", "smiley", "rebel", "ghost"][_rng.randi() % 8]
+		if bat_turf and _rng.randf() < 0.4:
+			tn = ["vamp_fangs", "vamp_bite"][_rng.randi() % 2]
+		items.append([tn, _rng.randf_range(-w * 0.45, w * 0.45), _rng.randf_range(1.0, 2.8), _rng.randf_range(0.9, 1.5)])
 	for it: Array in items:
 		layer += 0.004
 		var p := c + away * (face_off - 0.03 - layer) + f * float(it[1]) + Vector3(0, float(it[2]), 0)
