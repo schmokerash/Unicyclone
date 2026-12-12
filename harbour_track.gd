@@ -36,8 +36,8 @@ var _shops := 0
 # Ash's shop fronts (v0.38): [texture, width / height]
 # [texture, width / height, fraction of the art's height that is solid wall (the rest is roof/sky cut-out)]
 const SHOPS := [
-	["res://shop_arcade.jpg", 1.5, 1.0], ["res://shop_noodle.png", 1.5, 0.84],
-	["res://shop_inkiron.png", 1536.0 / 864.0, 0.86], ["res://shop_pawn.png", 1.5, 0.86],
+	["res://shop_arcade.jpg", 1.990, 1.0], ["res://shop_noodle.jpg", 1.108, 1.0],
+	["res://shop_inkiron.jpg", 1.882, 1.0], ["res://shop_pawn.jpg", 1.786, 1.0],
 ]
 
 # Ash's generated signage and decals (v0.27). Small pieces live in one atlas (deco_atlas.png,
@@ -816,7 +816,7 @@ func _ground(path: String, tile: float, tint: Color) -> ShaderMaterial:
 ## corrugated roof, standing at the back of the pavement with open ground either side.
 func _build_shop(c: Vector3, away: Vector3, f: Vector3) -> bool:
 	var shop: Array = SHOPS[_shops]
-	var sw := 11.0
+	var sw := clampf(6.8 * float(shop[1]), 8.0, 13.5)   # ~6.8 m tall fronts
 	var sh := sw / float(shop[1])
 	var bh := sh * float(shop[2])
 	var depth := 9.0

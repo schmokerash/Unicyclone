@@ -136,3 +136,6 @@ ground either side; no longer pasted onto warehouse walls. New brick texture (no
 
 ## v0.40
 Rider posters cut back: ~12% of wall ends get one (sometimes a pair, spaced 3.4 m) instead of 45% getting runs of 2-4.
+
+## v0.41
+Ash's re-edited shop fronts (full rectangles, no sky); each shop building sized to its front (~6.8 m tall).
