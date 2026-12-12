@@ -48,10 +48,10 @@ const GLB_MECHS := {
 	},
 	"thorne_combo": {
 		"body": "res://thorne_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.41, 0.216), "r_model": 0.544, "tyre_hw": 0.121, "r": 0.566,
+		"hub": Vector3(0.0, -0.426, 0.199), "r_model": 0.529, "tyre_hw": 0.122, "r": 0.55,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
-		"exhaust": Vector3(-0.10, 1.39, 0.94), "char_height": 1.8,
+		"exhaust": Vector3(0.0, 1.36, 0.94), "char_height": 1.8,
 	},
 	"koi_combo": {
 		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,

@@ -105,3 +105,6 @@ down (fainter, darker, kept inside the tyre edge). Blimp removed.
 Thorne and Mika use their tyres exactly as Meshy made them (both already within ~3% of round); the
 tyre-rounding pass had flattened Thorne's tread blocks and pulled his headlight out of shape.
 Only use roundwheel.py on genuinely oval tyres (Diesel/Magnus).
+
+## v0.34
+Thorne model replaced with Ash's fixed export (twin rear exhausts); hub/radius re-measured, not rounded.
