@@ -53,6 +53,13 @@ const GLB_MECHS := {
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.485, 0.840), "char_height": 1.85,
 	},
+	"koi_combo": {
+		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.432, 0.185), "r_model": 0.518, "r": 0.539,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(-0.26, 1.14, 0.81), "char_height": 1.75,
+	},
 	"mono": {
 		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
 		"hub": Vector3(-0.151, -0.135, 0.000), "r_model": 0.791, "r": 0.567,

@@ -16,7 +16,7 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS, VIEWER }
 const VIEW_POS := Vector3(0, 400, 0)   # turntable floats high above the docks
 const BIKE_NAMES := {
 	"sakura": "SAKURA #77", "mono": "FLAME HOG", "jett_combo": "FLAME HOG", "diesel_combo": "VIKING", "apoc": "NO RULES", "bunny": "BAD BUNNY",
-	"viking": "VIKING", "koi": "KOI", "art": "SCRAP MECH",
+	"viking": "VIKING", "koi": "KOI", "koi_combo": "KOI", "art": "SCRAP MECH",
 }
 
 const PLAYER_CFG := {
@@ -63,7 +63,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi", "character": "traveler", "char_height": 1.75,
+		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi_combo", "char_height": 1.75,
 		"frame": Color(0.75, 0.7, 0.6), "accent": Color(0.3, 0.75, 0.8), "jacket": Color(0.15, 0.55, 0.6),
 		"pants": Color(0.9, 0.9, 0.92), "hair": Color(0.6, 0.35, 0.85), "hair_style": "puffy", "tag": Color(0.5, 0.95, 1.0),
 		"lines": {
@@ -399,16 +399,10 @@ func _update_race(delta: float) -> void:
 	_check_laps()
 
 	for r in racers:
-		var flail := 0.0
-		var wob := 0.0
-		if r.is_player:
-			wob = clampf((55.0 - flow) / 55.0, 0.0, 1.0) * 0.8
-		if r.stumble_t > 0.0:
-			wob = 1.6
-			flail = 1.0
+		# Wobble/flail animation removed (v0.24): riders stay steady; the wobble speed penalty still applies.
 		var lean := clampf(track.curvature_at(r.dist) * r.speed * r.speed * 0.22, -0.45, 0.45)
 		r.model.transform = track.transform_at(r.dist, r.lane)
-		r.model.animate(delta, r.speed, r.rpm, lean, wob, flail, r.boost_t > 0.0)
+		r.model.animate(delta, r.speed, r.rpm, lean, 0.0, 0.0, r.boost_t > 0.0)
 		if r.model.name_tag != null:
 			# Only label nearby rivals, and stagger heights so bunched tags don't overlap.
 			var gap := absf(r.dist - player.dist)

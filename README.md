@@ -30,13 +30,13 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 - Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.
 
 ## Rival bikes (v0.8)
-bike_apoc (Knucks), bike_bunny (Pixie), bike_koi (Mika); bike_mono and bike_viking removed in v0.23
+bike_apoc (Knucks), bike_bunny (Pixie); bike_mono, bike_viking (v0.23) and bike_koi, traveler.glb (v0.24) removed
 (replaced by the Jett and Diesel combo models):
 each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automatically
 (wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd.
 
 ## Rival riders (v0.9)
-- `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc; fallback for the seated model). warrior.glb and biker.glb removed in v0.23. Reduced to ~33k tris, auto-rigged with
+- `bunnygirl.glb`: Pixie (rides bike_bunny). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc; fallback for the seated model). warrior.glb and biker.glb removed in v0.23. Reduced to ~33k tris, auto-rigged with
   per-character landmarks (see autorig config in the commit message). Riders with `"character"` in
   their cfg get the skinned model + IK; others keep the block body.
 
@@ -55,3 +55,8 @@ via GLB_MECHS ("rider_included": true). Sized so the seated rider reads the same
 
 ## Licence
 Copyright (c) 2026 Pedal Power Games. All rights reserved. See LICENSE.
+- `koi_combo.glb` (v0.24): Mika on the koi bike as one model (~147k tris, 2K). Tyre lightly rounded
+  (r = 0.518 about z 0.185, y -0.432).
+
+## v0.24
+Wobble/flail animation removed: riders stay steady. Wobble still costs speed and shows the WOBBLE! message.
