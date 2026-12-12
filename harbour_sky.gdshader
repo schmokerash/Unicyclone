@@ -6,8 +6,8 @@ shader_type sky;
 // The panorama is turned so its painted sun (sun_u) always lines up with the scene's sun light.
 // Static (no TIME) so the radiance map is only rendered once, which is cheap on phones.
 uniform sampler2D pano : source_color, filter_linear, repeat_enable;
-uniform float horizon_v = 0.63;   // image row of the horizon (0 = top, 1 = bottom)
-uniform float sun_u = 0.499;      // image column of the painted sun
+uniform float horizon_v = 0.665;   // image row of the horizon (0 = top, 1 = bottom)
+uniform float sun_u = 0.251;      // image column of the painted sun
 uniform float energy = 1.0;
 
 void sky() {

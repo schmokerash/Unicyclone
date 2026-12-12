@@ -62,6 +62,6 @@ Copyright (c) 2026 Pedal Power Games. All rights reserved. See LICENSE.
 Wobble/flail animation removed: riders stay steady. Wobble still costs speed and shows the WOBBLE! message.
 
 ## v0.25: painted sky
-`harbour_sky.jpg` (Ash's generated smoggy-sunset panorama, seam blended, 2048×1024) wraps the sky via
+`harbour_sky.jpg` (Ash's generated 4096² smoggy sunset, tiled twice into a 4096×2048 wrap; sun painted out of the second copy, joins feathered) wraps the sky via
 `harbour_sky.gdshader`, turned so the painted sun lines up with the scene's sun. Golden-hour sun, warm haze
 and water to match; old 3D skyline boxes removed.

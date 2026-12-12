@@ -63,7 +63,7 @@ func setup_environment(parent: Node) -> DirectionalLight3D:
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.74, 0.3, 0.22)   # matches the painted horizon haze
+	env.fog_light_color = Color(0.61, 0.35, 0.2)   # matches the painted horizon haze
 	env.fog_density = 0.0022
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
