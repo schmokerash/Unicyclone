@@ -129,3 +129,7 @@ and `nomad.glb` removed — every racer is now a single combined Meshy model.
 - Atlas now 2048×4096 with 69 sprites: DOCKSIDE wall piece, Kings crew tags, vampire crew tags, scrawl tags and
   all six rider posters. Wall decals: a big crew piece mid-wall (vampire tags on Thorne's turf, 50–80% of the lap,
   Kings/DOCKSIDE elsewhere), rider poster runs (Thorne's dominate his turf), scrawl at hand height.
+
+## v0.39
+Shops are now standalone buildings (`_build_shop`): Ash's front on the road face, brick sides/back, roof, open
+ground either side; no longer pasted onto warehouse walls. New brick texture (no ghost lettering).

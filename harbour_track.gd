@@ -34,9 +34,10 @@ var _graffiti_used := 0
 var _scrapkings := 0
 var _shops := 0
 # Ash's shop fronts (v0.38): [texture, width / height]
+# [texture, width / height, fraction of the art's height that is solid wall (the rest is roof/sky cut-out)]
 const SHOPS := [
-	["res://shop_arcade.jpg", 1.5], ["res://shop_noodle.png", 1.5],
-	["res://shop_inkiron.png", 1536.0 / 864.0], ["res://shop_pawn.png", 1.5],
+	["res://shop_arcade.jpg", 1.5, 1.0], ["res://shop_noodle.png", 1.5, 0.84],
+	["res://shop_inkiron.png", 1536.0 / 864.0, 0.86], ["res://shop_pawn.png", 1.5, 0.86],
 ]
 
 # Ash's generated signage and decals (v0.27). Small pieces live in one atlas (deco_atlas.png,
@@ -176,6 +177,8 @@ func _build_yards() -> void:
 			if absf(mid - _bridge_guess()) < 25.0:
 				continue
 			var roll := _rng.randf()
+			if roll < 0.5 and _shops < SHOPS.size() and _rng.randf() < 0.4 and _build_shop(c, r * side, f):
+				continue
 			if roll < 0.5:
 				# Warehouse shed running along the road
 				var w := chunk - 4.0
@@ -660,17 +663,7 @@ func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: flo
 	var items: Array = []    # [name, along, y, height]
 	# The vampire crew owns the back half of the lap (same stretch as the bat flags).
 	var bat_turf := frac > 0.5 and frac < 0.8
-	# v0.38: one of Ash's shop fronts on a few long, tall sheds, standing on the pavement
 	var shop_half := 0.0
-	if _shops < SHOPS.size() and h >= 8.5 and w >= 18.0 and _rng.randf() < 0.45:
-		var shop: Array = SHOPS[_shops]
-		_shops += 1
-		var sw := minf(12.0, w * 0.5)
-		var sh := sw / float(shop[1])
-		shop_half = sw * 0.5
-		var mat := _card_mat(shop[0])
-		mat.albedo_color = Color(1.0, 0.94, 0.88)
-		_card(self, mat, Vector2(sw, sh), Transform3D(wall, c + away * (face_off - 0.05) + Vector3(0, 0.1 + sh * 0.5, 0)))
 	for k in _rng.randi_range(1, 3):
 		var rh := _rng.randf_range(3.0, 5.5)
 		items.append(["rust_%d" % _rng.randi_range(0, 10), _rng.randf_range(-w * 0.45, w * 0.45), h - rh * 0.5 - 0.1, rh])
@@ -816,3 +809,36 @@ func _ground(path: String, tile: float, tint: Color) -> ShaderMaterial:
 	m.set_shader_parameter("tile", tile)
 	m.set_shader_parameter("tint", tint)
 	return m
+
+
+## A shop as its own small building (v0.39): Ash's painted front facing the road, brick sides and back,
+## corrugated roof, standing at the back of the pavement with open ground either side.
+func _build_shop(c: Vector3, away: Vector3, f: Vector3) -> bool:
+	var shop: Array = SHOPS[_shops]
+	var sw := 11.0
+	var sh := sw / float(shop[1])
+	var bh := sh * float(shop[2])
+	var depth := 9.0
+	var off := ROAD_W * 0.5 + WALK_W + 1.5 + depth * 0.5
+	var p := c + away * off
+	var rad := ROAD_W * 0.5 + WALK_W + 0.5 + depth * 0.5
+	if not (_clear_of_track(p, rad) and _clear_of_track(p + f * sw * 0.5, rad) and _clear_of_track(p - f * sw * 0.5, rad)):
+		return false
+	_shops += 1
+	var root := Node3D.new()
+	root.transform = Transform3D(Basis.looking_at(-away, Vector3.UP), Vector3(p.x, c.y + 0.1, p.z))
+	add_child(root)
+	var brick := _shader_mat("res://warehouse.gdshader")
+	brick.set_shader_parameter("wall_tex", load("res://tex_brick.jpg"))
+	brick.set_shader_parameter("roof_tex", load("res://tex_corrugated.jpg"))
+	brick.set_shader_parameter("tint", 0.0)
+	brick.set_shader_parameter("tile", 3.5)
+	brick.set_shader_parameter("doors", false)
+	_box(root, Vector3(sw, bh, depth), Vector3(0, bh * 0.5, 0), brick)
+	var roof := _steel(Color(0.55, 0.5, 0.48), 3.0)
+	_box(root, Vector3(sw + 0.4, 0.25, depth + 0.4), Vector3(0, bh + 0.12, 0), roof)
+	# local -Z faces the road (looking_at(-away)); the card faces +Z, so turn it round
+	var mat := _card_mat(shop[0])
+	mat.albedo_color = Color(1.0, 0.94, 0.88)
+	_card(root, mat, Vector2(sw, sh), Transform3D(Basis(Vector3.UP, PI), Vector3(0, sh * 0.5, -depth * 0.5 - 0.04)))
+	return true
