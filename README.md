@@ -18,8 +18,8 @@ Bluetooth plugin (.aar), then exports a debug APK (artifact: `unicyclone-apk`).
 GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 
 ## Generated 3D models (v0.3)
-- `chassis.glb` (mech body, no wheel), `wheel.glb`, `rider.glb` (hero, auto-rigged by Claude).
-- Originals were 1.3–3.8M triangles with 4K textures; reduced to ~16k / 7k / 15k triangles, 1024px textures.
+- `rider.glb` (hero, auto-rigged by Claude). Original 4K model reduced to ~15k triangles, 1024px textures.
+- The v0.3 `chassis.glb` / `wheel.glb` were removed in v0.23 (code falls back safely if a model is missing).
 - Rider rig bones: hips, spine, chest, head, thigh/shin/foot_n|p, upperarm/forearm/hand_n|p (n = model −X side).
 - Legs are driven by cadence (two-bone IK to the pedals), hands IK to the handlebars, flail on wobble.
 - Fit constants live at the top of rider.gd (CHASSIS_HUB, CHASSIS_SEAT, CHASSIS_BARS, scales).
@@ -30,12 +30,13 @@ GEAR, FLOW_SMOOTH_LIMIT, rival `base_rpm` values in RIVALS.
 - Used by the player and Pixie (#77). Rider cfg `"mech": "sakura" | "art" | "glb"`.
 
 ## Rival bikes (v0.8)
-bike_mono (Jett), bike_apoc (Knucks), bike_bunny (Pixie), bike_viking (Diesel), bike_koi (Mika):
+bike_apoc (Knucks), bike_bunny (Pixie), bike_koi (Mika); bike_mono and bike_viking removed in v0.23
+(replaced by the Jett and Diesel combo models):
 each reduced from 4–6M to ~90k triangles with 1024px textures, fitted automatically
 (wheel, seat, bars, exhaust) into GLB_MECHS in rider.gd.
 
 ## Rival riders (v0.9)
-- `warrior.glb`: Diesel, the Viking (rides bike_viking). `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `biker.glb`: the flame biker as Jett (rides bike_mono). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc). Reduced to ~33k tris, auto-rigged with
+- `bunnygirl.glb`: Pixie (rides bike_bunny). `traveler.glb`: the koi traveller in Mika's slot (rides bike_koi). `nomad.glb`: the "No Rules / Mais Estrada" biker as Knucks (rides bike_apoc; fallback for the seated model). warrior.glb and biker.glb removed in v0.23. Reduced to ~33k tris, auto-rigged with
   per-character landmarks (see autorig config in the commit message). Riders with `"character"` in
   their cfg get the skinned model + IK; others keep the block body.
 
@@ -51,3 +52,6 @@ via GLB_MECHS ("rider_included": true). Sized so the seated rider reads the same
   circle (r = 0.597 model units) about the wheel centre (z 0.056, y -0.358). Same fix works for other models.
 - `diesel_combo.glb`: Diesel on the Viking as one model (~146k tris, 2K). Tyre lightly rounded
   (r = 0.53 about z 0.21, y -0.42); sized 10% up so he reads as the big rider.
+
+## Licence
+Copyright (c) 2026 Pedal Power Games. All rights reserved. See LICENSE.
