@@ -102,7 +102,7 @@ func _dress() -> void:
 	_build_road_stains()
 	_deco_flush()
 	# 3D skyline removed in v0.25: the painted sky panorama has its own skyline.
-	_build_blimp()
+	# blimp removed in v0.31
 
 
 # ---------------------------------------------------------------- ground + water

@@ -223,18 +223,37 @@ func play_splash() -> void:
 
 # ---------------------------------------------------------------- menu
 
+var _title_art: TextureRect
+
+
+func _fit_title_art() -> void:
+	if _title_art == null or _title_art.texture == null:
+		return
+	var sz := menu.size
+	var tex := _title_art.texture
+	var aspect := float(tex.get_width()) / float(tex.get_height())
+	var w := maxf(sz.x, sz.y * aspect)       # cover: at least as wide and as tall as the screen
+	var h := w / aspect
+	_title_art.position = Vector2((sz.x - w) * 0.5, 0.0)
+	_title_art.size = Vector2(w, h)
+
+
 func _build_menu() -> void:
 	menu = Control.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(menu)
 
-	var art := TextureRect.new()
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	# Key art: fill the screen width and pin to the top, so faces stay in view on wide phones;
+	# whatever overflows is at the bottom, behind the menu bar (v0.31).
+	menu.clip_contents = true
+	_title_art = TextureRect.new()
+	_title_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title_art.stretch_mode = TextureRect.STRETCH_SCALE
 	if ResourceLoader.exists("res://title.png"):
-		art.texture = load("res://title.png")
-	menu.add_child(art)
+		_title_art.texture = load("res://title.png")
+	menu.add_child(_title_art)
+	menu.resized.connect(_fit_title_art)
+	_fit_title_art.call_deferred()
 
 	# Bottom bar so the key art stays visible
 	var panel := PanelContainer.new()

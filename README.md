@@ -88,3 +88,7 @@ Wheel spray removed; exhaust steam only while boosting. Fake wheel spin for the 
 `warehouse.gdshader` wraps sheds (corrugated, tinted per shed; 35% brick, untinted) with shutter doors, and
 containers; `road.gdshader` uses the asphalt; new `ground.gdshader` (world-projected concrete for walkways,
 quays, quay wall) and `steel.gdshader` (box-projected riveted steel for cranes, bridge, gantry, posts, poles, ship).
+
+## v0.31
+Title art fills the screen width pinned to the top (faces stay visible on wide phones). Wheel streaks toned
+down (fainter, darker, kept inside the tyre edge). Blimp removed.

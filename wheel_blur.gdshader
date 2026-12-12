@@ -10,7 +10,7 @@ uniform bool band = false;
 uniform float phase = 0.0;
 uniform float blur = 0.0;
 uniform float inner = 0.6;              // sidewall disc: inner radius (fraction of tyre radius)
-uniform vec4 streak : source_color = vec4(0.78, 0.72, 0.66, 1.0);
+uniform vec4 streak : source_color = vec4(0.52, 0.48, 0.44, 1.0);
 
 void fragment() {
 	float a;
@@ -21,11 +21,11 @@ void fragment() {
 	} else {
 		vec2 p = UV * 2.0 - 1.0;
 		float r = length(p);
-		if (r > 1.0 || r < inner) {
+		if (r > 0.96 || r < inner) {
 			discard;
 		}
 		a = atan(p.y, p.x);
-		edge = smoothstep(inner, inner + 0.06, r) * (1.0 - smoothstep(0.93, 1.0, r));
+		edge = smoothstep(inner, inner + 0.06, r) * (1.0 - smoothstep(0.86, 0.96, r));
 	}
 	float n = band ? 14.0 : 7.0;
 	float ph = band ? -phase : phase;          // the shell's UVs run the other way round
@@ -33,5 +33,5 @@ void fragment() {
 	float sharp = mix(10.0, 1.6, blur);            // sharp lugs when slow, soft arcs when fast
 	float k = pow(s, sharp);
 	ALBEDO = streak.rgb;
-	ALPHA = k * edge * mix(0.65, 0.38, blur);
+	ALPHA = k * edge * mix(0.2, 0.12, blur);
 }
