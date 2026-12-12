@@ -39,19 +39,19 @@ const GLB_MECHS := {
 		"peg": Vector3(0.300, 0.355, 0.300), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
 	},
-	"jett_combo": {
-		"body": "res://jett_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.358, 0.056), "r_model": 0.597, "tyre_hw": 0.185, "r": 0.621,
-		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
-		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
-		"exhaust": Vector3(0.0, 1.390, 0.840), "char_height": 1.75,
-	},
 	"diesel_combo": {
 		"body": "res://diesel_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
 		"hub": Vector3(0.0, -0.420, 0.210), "r_model": 0.530, "tyre_hw": 0.170, "r": 0.583,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.485, 0.840), "char_height": 1.85,
+	},
+	"thorne_combo": {
+		"body": "res://thorne_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.41, 0.216), "r_model": 0.544, "tyre_hw": 0.121, "r": 0.566,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(-0.10, 1.39, 0.94), "char_height": 1.8,
 	},
 	"koi_combo": {
 		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
@@ -147,6 +147,8 @@ var wet := 0.0          ## 0 dry road, 1 soaked (spray amount)
 var wheel_angle := 0.0
 var wheel_fx: Array[ShaderMaterial] = []   ## fake-spin overlays on fused tyres (v0.29)
 var _spin_phase := 0.0
+var _spark_t := 0.0
+var _spark_on := false
 var crank_angle := 0.0
 var t := 0.0
 var bubble_time := 0.0
@@ -417,7 +419,7 @@ func setup(cfg: Dictionary) -> void:
 	spray = _particles(48, 0.5, 0.36, Color(0.86, 0.9, 0.95, 0.5), Vector3(0, 0.5, 1), 22.0, 2.0, 4.5, Vector3(0, -7, 0), 2.2)
 	spray.position = Vector3(0, 0.08, 0.32)
 	lean_root.add_child(spray)
-	sparks = _particles(32, 0.35, 0.07, Color(1.0, 0.65, 0.25, 1.0), Vector3(0, 0.4, 1), 35.0, 3.0, 7.0, Vector3(0, -9.8, 0), 0.3, true)
+	sparks = _spark_emitter()
 	sparks.position = Vector3(0, 0.03, 0.1)
 	lean_root.add_child(sparks)
 
@@ -545,8 +547,15 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 		for m in wheel_fx:
 			m.set_shader_parameter("phase", _spin_phase)
 			m.set_shader_parameter("blur", bl)
-	var sparking := (absf(turn_lean) > 0.16 and speed > 5.0) or flail > 0.5
-	sparks.emitting = sparking
+	# Sparks come in short, random bursts (v0.32): mostly when leaning hard through a corner,
+	# with the odd scrape on the straights at speed.
+	var cornering := (absf(turn_lean) > 0.16 and speed > 5.0) or flail > 0.5
+	_spark_t -= delta
+	if _spark_t <= 0.0:
+		var chance := 0.45 if cornering else (0.06 if speed > 9.0 else 0.0)
+		_spark_on = randf() < chance
+		_spark_t = randf_range(0.06, 0.16) if _spark_on else randf_range(0.15, 0.5)
+	sparks.emitting = _spark_on
 	for s in steam:
 		s.emitting = boosting          # exhaust steam only on boost (v0.29)
 		s.amount_ratio = 1.0
@@ -1303,3 +1312,57 @@ func _build_wheel_fx(hw: float) -> void:
 	mc.rotation = Vector3(0, 0, PI / 2)
 	lean_root.add_child(mc)
 	wheel_fx.append(mb)
+
+
+## Thin hot streaks that stretch along their flight path (two crossed quads aligned to velocity),
+## white-yellow at the head, fading through orange to red. Additive, so they glow at dusk.
+func _spark_emitter() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 0.32
+	p.local_coords = false
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.particle_flag_align_y = true
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.07, 0.01, 0.05)
+	pm.direction = Vector3(0, 0.45, 1)
+	pm.spread = 38.0
+	pm.initial_velocity_min = 4.0
+	pm.initial_velocity_max = 9.5
+	pm.gravity = Vector3(0, -12.0, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.3
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.95, 0.7, 1.0))
+	grad.add_point(0.35, Color(1.0, 0.6, 0.15, 0.9))
+	grad.set_color(grad.get_point_count() - 1, Color(0.9, 0.2, 0.05, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	p.process_material = pm
+	# two crossed thin quads along +Y (the velocity axis): bright head, transparent tail
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 0.011
+	var head := 0.05
+	var tail := -0.17
+	for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var a := axis * w
+		var quad := [Vector3(0, head, 0) - a, Vector3(0, head, 0) + a, Vector3(0, tail, 0) + a, Vector3(0, tail, 0) - a]
+		var cols := [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_color(cols[k])
+			st.add_vertex(quad[k])
+	var mesh := st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(1.7, 1.1, 0.6)
+	mesh.surface_set_material(0, m)
+	p.draw_pass_1 = mesh
+	return p

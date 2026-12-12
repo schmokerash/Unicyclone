@@ -15,28 +15,19 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS, VIEWER }
 
 const VIEW_POS := Vector3(0, 400, 0)   # turntable floats high above the docks
 const BIKE_NAMES := {
-	"sakura": "SAKURA #77", "mono": "FLAME HOG", "jett_combo": "FLAME HOG", "diesel_combo": "VIKING", "apoc": "NO RULES", "bunny": "BAD BUNNY",
+	"sakura": "SAKURA #77", "mono": "FLAME HOG", "thorne_combo": "NIGHTBLOOM", "diesel_combo": "VIKING", "apoc": "NO RULES", "bunny": "BAD BUNNY",
 	"viking": "VIKING", "koi": "KOI", "koi_combo": "KOI", "art": "SCRAP MECH",
 }
 
 const PLAYER_CFG := {
 	"frame": Color(0.82, 0.62, 0.26), "accent": Color(0.55, 0.22, 0.14),
 	"jacket": Color(0.86, 0.16, 0.16), "pants": Color(0.16, 0.44, 0.54),
-	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING", "character": "rider", "mech": "sakura",
+	"hair": Color(0.36, 0.2, 0.1), "hair_style": "puffy", "plate": "KEEP\nROLLING", "character": "rider", "mech": "sakura", "crew": "crown",
 }
 
 const RIVALS := [
 	{
-		"name": "JETT", "paint": Color(0.16, 0.16, 0.18), "base_rpm": 87.0, "plate": "1", "mech": "jett_combo",
-		"frame": Color(0.78, 0.72, 0.55), "accent": Color(0.75, 0.15, 0.15), "jacket": Color(0.1, 0.1, 0.12),
-		"pants": Color(0.2, 0.2, 0.25), "hair": Color(0.92, 0.92, 0.95), "hair_style": "bob", "tag": Color(0.92, 0.92, 1.0),
-		"lines": {
-			"start": ["Front row's mine. Always."], "passes_you": ["Keep up, rookie."],
-			"you_pass": ["...Cute."], "wobble": ["Gravity's undefeated."], "final": ["See you at the podium. From the top."],
-		},
-	},
-	{
-		"name": "KNUCKS", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "apoc", "seated": "knucks_seated", "character": "nomad", "char_height": 1.78,
+		"name": "RAVI", "crew": "piston", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "apoc", "seated": "knucks_seated", "character": "nomad", "char_height": 1.78,
 		"frame": Color(0.7, 0.55, 0.25), "accent": Color(0.2, 0.2, 0.2), "jacket": Color(0.3, 0.42, 0.22),
 		"pants": Color(0.28, 0.25, 0.2), "hair": Color(0.95, 0.82, 0.3), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.35),
 		"lines": {
@@ -45,7 +36,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "PIXIE", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "77", "mech": "bunny", "character": "bunnygirl", "char_height": 1.65,
+		"name": "PIXIE", "crew": "bunny", "paint": Color(0.62, 0.3, 0.38), "base_rpm": 84.0, "plate": "77", "mech": "bunny", "character": "bunnygirl", "char_height": 1.65,
 		"frame": Color(0.8, 0.45, 0.4), "accent": Color(0.95, 0.35, 0.6), "jacket": Color(0.12, 0.1, 0.14),
 		"pants": Color(0.85, 0.4, 0.6), "hair": Color(1.0, 0.5, 0.75), "hair_style": "twin", "tag": Color(1.0, 0.55, 0.8),
 		"lines": {
@@ -54,7 +45,7 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "DIESEL", "paint": Color(0.6, 0.36, 0.18), "base_rpm": 81.0, "plate": "8", "mech": "diesel_combo",
+		"name": "MAGNUS", "crew": "viking", "paint": Color(0.6, 0.36, 0.18), "base_rpm": 81.0, "plate": "8", "mech": "diesel_combo",
 		"frame": Color(0.5, 0.4, 0.3), "accent": Color(0.85, 0.5, 0.15), "jacket": Color(0.45, 0.28, 0.16),
 		"pants": Color(0.2, 0.22, 0.3), "hair": Color(0.15, 0.12, 0.1), "hair_style": "buzz", "tag": Color(1.0, 0.65, 0.3),
 		"lines": {
@@ -63,12 +54,21 @@ const RIVALS := [
 		},
 	},
 	{
-		"name": "MIKA", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi_combo", "char_height": 1.75,
+		"name": "MIKA", "crew": "koi", "paint": Color(0.24, 0.47, 0.5), "base_rpm": 83.0, "plate": "5", "mech": "koi_combo", "char_height": 1.75,
 		"frame": Color(0.75, 0.7, 0.6), "accent": Color(0.3, 0.75, 0.8), "jacket": Color(0.15, 0.55, 0.6),
 		"pants": Color(0.9, 0.9, 0.92), "hair": Color(0.6, 0.35, 0.85), "hair_style": "puffy", "tag": Color(0.5, 0.95, 1.0),
 		"lines": {
 			"start": ["Good luck everyone!"], "passes_you": ["Sorry! Passing on your left!"],
 			"you_pass": ["Great line!"], "wobble": ["Oh! Are you okay?"], "final": ["Final lap, let's go!"],
+		},
+	},
+	{
+		"name": "THORNE", "crew": "bat", "paint": Color(0.12, 0.14, 0.12), "base_rpm": 87.0, "plate": "13", "mech": "thorne_combo",
+		"frame": Color(0.6, 0.5, 0.3), "accent": Color(0.6, 0.08, 0.12), "jacket": Color(0.1, 0.14, 0.1),
+		"pants": Color(0.08, 0.08, 0.1), "hair": Color(0.95, 0.93, 0.88), "hair_style": "spiky", "tag": Color(0.95, 0.25, 0.3),
+		"lines": {
+			"start": ["Your blood's running fast tonight."], "passes_you": ["Too slow. Too warm."],
+			"you_pass": ["Enjoy it while it lasts."], "wobble": ["Careful. I can smell fear."], "final": ["Last lap. Last chance."],
 		},
 	},
 ]
@@ -128,6 +128,7 @@ var rpm_sum := 0.0
 var max_rpm := 0.0
 var cyclones := 0
 var wobbles := 0
+var crew_of := {}          # racer name -> crew emblem key
 var _autotest := false
 
 # rider viewer
@@ -163,6 +164,7 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	hud.emblems = crew_of
 	hud.start_pressed.connect(_on_start)
 	hud.scan_pressed.connect(func(): cadence.request_scan())
 	hud.device_chosen.connect(func(addr: String, nm: String): cadence.connect_to(addr, nm))
@@ -223,6 +225,7 @@ func _create_racers() -> void:
 	player.model.tag_color = Hud.YELLOW
 	player.model.wet = track.wet
 	racers.append(player)
+	crew_of["YOU"] = str(PLAYER_CFG.get("crew", ""))
 	for cfg in RIVALS:
 		var r := Racer.new()
 		r.name = cfg["name"]
@@ -233,6 +236,7 @@ func _create_racers() -> void:
 		r.model.setup(cfg)
 		r.model.wet = track.wet
 		roster.append(r)
+		crew_of[r.name] = str(cfg.get("crew", ""))
 	_pick_field()
 
 
@@ -699,7 +703,7 @@ func _view_select(i: int) -> void:
 	r.model.bubble.visible = false
 	var cfg: Dictionary = PLAYER_CFG if r.is_player else RIVALS[view_idx - 1]
 	var bike: String = BIKE_NAMES.get(str(cfg.get("mech", "art")), "MECH")
-	hud.set_viewer_info(r.name, bike, view_pedal)
+	hud.set_viewer_info(r.name, bike, view_pedal, str(cfg.get("crew", "")))
 
 
 func _close_viewer() -> void:

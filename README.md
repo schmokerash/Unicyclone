@@ -92,3 +92,11 @@ quays, quay wall) and `steel.gdshader` (box-projected riveted steel for cranes, 
 ## v0.31
 Title art fills the screen width pinned to the top (faces stay visible on wide phones). Wheel streaks toned
 down (fainter, darker, kept inside the tyre edge). Blimp removed.
+
+## v0.32
+- Thorne (first of the vampire crew): `thorne_combo.glb` (~144k tris, 2K, tyre lightly rounded), bike "NIGHTBLOOM".
+- Jett removed (model deleted; restore from git history if needed). Knucks → RAVI, Diesel → MAGNUS.
+- Crew emblems (`emblem_<crew>.png`, cut from Ash's sticker sheet and the vampire flag) before each name in the
+  race standings and beside the name in the rider viewer. Crew per rider is the `"crew"` key in main.gd
+  (placeholder mapping: you=crown, Ravi=piston, Pixie=bunny, Magnus=viking, Mika=koi, Thorne=bat).
+- Sparks: thin velocity-stretched additive streaks, in short random bursts when cornering.

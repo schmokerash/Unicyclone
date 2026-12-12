@@ -49,6 +49,9 @@ var speed_fx: ColorRect
 var pos_big: Label
 var standings_box: VBoxContainer
 var _standings_sig := ""
+var emblems := {}                  ## racer name -> crew key (emblem_<crew>.png), set by main (v0.32)
+var _emblem_cache := {}
+var view_emblem: TextureRect
 var lap_label: Label
 var time_label: Label
 var best_label: Label
@@ -576,12 +579,15 @@ func _set_standings(names: Array, colors: Array) -> void:
 		var row := PanelContainer.new()
 		row.add_theme_stylebox_override("panel", _tag_style(YELLOW if is_you else Color(0.06, 0.04, 0.08, 0.78)))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		row.custom_minimum_size = Vector2(178, 0)
+		row.custom_minimum_size = Vector2(212, 0)
 		var h := HBoxContainer.new()
 		row.add_child(h)
 		var num := _label("%d" % (i + 1), 22, INK if is_you else Color.WHITE, 0)
 		num.custom_minimum_size = Vector2(30, 0)
 		h.add_child(num)
+		var em := _emblem_rect(str(emblems.get(nm, "")), 30)
+		if em != null:
+			h.add_child(em)
 		var col: Color = colors[i]
 		h.add_child(_label(nm, 22, INK if is_you else col, 0))
 		standings_box.add_child(row)
@@ -690,8 +696,19 @@ func _build_viewer() -> void:
 	info.position = Vector2(30, 20)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewer.add_child(info)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 12)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(name_row)
+	view_emblem = TextureRect.new()
+	view_emblem.custom_minimum_size = Vector2(72, 72)
+	view_emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view_emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	view_emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	view_emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.add_child(view_emblem)
 	view_name = _label("YOU", 64, YELLOW, 14)
-	info.add_child(view_name)
+	name_row.add_child(view_name)
 	view_bike = _label("SAKURA #77", 28, CYAN, 8)
 	info.add_child(view_bike)
 	var hint := _label("Drag to spin  ·  pinch or +/- to zoom", 20, Color.WHITE, 6)
@@ -748,8 +765,11 @@ func _build_viewer() -> void:
 	bar.add_child(nxt)
 
 
-func set_viewer_info(rider_name: String, bike: String, pedal_on: bool) -> void:
+func set_viewer_info(rider_name: String, bike: String, pedal_on: bool, crew := "") -> void:
 	view_name.text = rider_name
+	var tex := _emblem_tex(crew)
+	view_emblem.texture = tex
+	view_emblem.visible = tex != null
 	view_bike.text = bike
 	view_pedal_btn.text = "PEDAL: ON" if pedal_on else "PEDAL: OFF"
 
@@ -891,3 +911,28 @@ class MiniMap extends Control:
 	func set_dots(new_dots: Array) -> void:
 		dots = new_dots
 		queue_redraw()
+
+
+# ---------------------------------------------------------------- crew emblems (v0.32)
+
+func _emblem_tex(crew: String) -> Texture2D:
+	if crew == "":
+		return null
+	if not _emblem_cache.has(crew):
+		var path := "res://emblem_%s.png" % crew
+		_emblem_cache[crew] = load(path) if ResourceLoader.exists(path) else null
+	return _emblem_cache[crew]
+
+
+func _emblem_rect(crew: String, px: int) -> TextureRect:
+	var tex := _emblem_tex(crew)
+	if tex == null:
+		return null
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.custom_minimum_size = Vector2(px, px)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
