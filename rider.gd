@@ -60,40 +60,19 @@ const GLB_MECHS := {
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 0.91, 0.81), "char_height": 1.65,
 	},
+	"ravi_combo": {
+		"body": "res://ravi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.334, 0.102), "r_model": 0.617, "tyre_hw": 0.15, "r": 0.636,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(-0.165, 1.24, 0.84), "char_height": 1.78,
+	},
 	"koi_combo": {
 		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
 		"hub": Vector3(0.0, -0.432, 0.185), "r_model": 0.518, "tyre_hw": 0.142, "r": 0.539,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(-0.26, 1.14, 0.81), "char_height": 1.75,
-	},
-	"mono": {
-		"body": "res://bike_mono.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.151, -0.135, 0.000), "r_model": 0.791, "r": 0.567,
-		"hip": Vector3(0.0, 1.030, 0.380), "bars": Vector3(0.330, 1.220, 0.050),
-		"peg": Vector3(0.280, 0.355, -0.270), "crank_len": 0.08, "pedal_x": 0.280,
-		"exhaust": Vector3(0.000, 1.249, 0.788), "char_height": 1.75,
-	},
-	"apoc": {
-		"body": "res://bike_apoc.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.121, -0.114, 0.000), "r_model": 0.838, "tyre_hw": 0.205, "r": 0.617,
-		"hip": Vector3(0.0, 0.990, 0.400), "bars": Vector3(0.300, 1.170, 0.120),
-		"peg": Vector3(0.300, 0.355, -0.200), "crank_len": 0.08, "pedal_x": 0.280,
-		"exhaust": Vector3(0.000, 1.169, 0.767), "char_height": 1.75,
-	},
-	"viking": {
-		"body": "res://bike_viking.glb", "wheel": "", "yaw": PI,
-		"hub": Vector3(0.000, -0.156, 0.282), "r_model": 0.710, "r": 0.640,
-		"hip": Vector3(0.0, 1.000, 0.380), "bars": Vector3(0.360, 1.220, 0.120),
-		"peg": Vector3(0.350, 0.300, 0.250), "crank_len": 0.08, "pedal_x": 0.325,
-		"exhaust": Vector3(0.000, 1.417, 1.105), "char_height": 1.75,
-	},
-	"koi": {
-		"body": "res://bike_koi.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.226, -0.320, 0.000), "r_model": 0.632, "r": 0.489,
-		"hip": Vector3(0.0, 0.990, 0.320), "bars": Vector3(0.330, 1.130, 0.050),
-		"peg": Vector3(0.320, 0.300, 0.000), "crank_len": 0.08, "pedal_x": 0.282,
-		"exhaust": Vector3(0.000, 1.393, 0.898), "char_height": 1.75,
 	},
 }
 
@@ -109,7 +88,6 @@ var bars := Vector3(0.17, 1.06, -0.08)
 ## unit = metres per model unit (from head size vs the standing model); contact = the point
 ## that rests on the saddle, in model units (model faces +Z).
 const SEATED := {
-	"knucks_seated": {"file": "res://knucks_seated.glb", "unit": 0.747, "contact": Vector3(0.0, -0.28, -0.30), "shift": Vector3(0.0, 0.0, 0.07)},
 }
 var seated_model: Node3D
 

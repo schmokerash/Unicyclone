@@ -15,7 +15,7 @@ enum State { SPLASH, MENU, COUNTDOWN, RACE, FINISHED, RESULTS, VIEWER }
 
 const VIEW_POS := Vector3(0, 400, 0)   # turntable floats high above the docks
 const BIKE_NAMES := {
-	"sakura_combo": "SAKURA #77", "mono": "FLAME HOG", "thorne_combo": "NIGHTBLOOM", "diesel_combo": "VIKING", "apoc": "NO RULES", "pixie_combo": "BAD BUNNY",
+	"sakura_combo": "SAKURA #77", "mono": "FLAME HOG", "thorne_combo": "NIGHTBLOOM", "diesel_combo": "VIKING", "ravi_combo": "NO RULES", "pixie_combo": "BAD BUNNY",
 	"viking": "VIKING", "koi": "KOI", "koi_combo": "KOI", "art": "SCRAP MECH",
 }
 
@@ -27,7 +27,7 @@ const PLAYER_CFG := {
 
 const RIVALS := [
 	{
-		"name": "RAVI", "crew": "piston", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "apoc", "seated": "knucks_seated", "character": "nomad", "char_height": 1.78,
+		"name": "RAVI", "crew": "piston", "paint": Color(0.34, 0.4, 0.24), "base_rpm": 86.0, "plate": "2", "mech": "ravi_combo",
 		"frame": Color(0.7, 0.55, 0.25), "accent": Color(0.2, 0.2, 0.2), "jacket": Color(0.3, 0.42, 0.22),
 		"pants": Color(0.28, 0.25, 0.2), "hair": Color(0.95, 0.82, 0.3), "hair_style": "spiky", "tag": Color(0.7, 1.0, 0.35),
 		"lines": {

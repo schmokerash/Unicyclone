@@ -118,3 +118,7 @@ Old `bike_bunny.glb` and `bunnygirl.glb` removed.
 - Every rider model re-textured from Ash's original uploads: base colour 4096², normal map 2048²,
   metal-roughness 1024² (`/home/claude/glbtex2.py` sizes by texture role). Magnus, Ravi's bike and Ravi's
   rider keep their fitted geometry; only textures were swapped (`/home/claude/texinject.py`).
+
+## v0.37
+Ravi is now a combined rider+bike model (`ravi_combo.glb`, 4K colour). Old `bike_apoc.glb`, `knucks_seated.glb`
+and `nomad.glb` removed — every racer is now a single combined Meshy model.
