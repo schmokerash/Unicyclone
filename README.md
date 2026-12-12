@@ -65,3 +65,11 @@ Wobble/flail animation removed: riders stay steady. Wobble still costs speed and
 `harbour_sky.jpg` (Ash's generated 4096² smoggy sunset, tiled twice into a 4096×2048 wrap; sun painted out of the second copy, joins feathered) wraps the sky via
 `harbour_sky.gdshader`, turned so the painted sun lines up with the scene's sun. Golden-hour sun, warm haze
 and water to match; old 3D skyline boxes removed.
+
+## v0.27: Ash's signage and decals
+Generated art, green-keyed and split by Claude (`/home/claude/deco/prep.py` workflow):
+`deco_bb_piston.jpg`, `deco_bb_blacktide.jpg` (roadside hoardings), `deco_banner_dockside.png` (start gantry),
+`deco_flag_crown.png` / `deco_flag_bat.png` (pole flags; the vampire-teeth crew owns the back half of the lap),
+`deco_ship.png` (flat ships far out on the water), and `deco_atlas.png` + `deco_atlas.gd` (46 small sprites:
+posters, crest, Scrap King sign, stencils, stickers, rust streaks, oil splats, skid marks) merged into two meshes.
+`.import` files set phone texture compression + mipmaps for these.

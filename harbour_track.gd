@@ -31,6 +31,13 @@ var _blimp_t := 0.0
 var _train_t := 0.0
 var _bridge_d := 0.0
 var _graffiti_used := 0
+var _scrapkings := 0
+
+# Ash's generated signage and decals (v0.27). Small pieces live in one atlas (deco_atlas.png,
+# rects in DecoAtlas) and are merged into two meshes: one for walls, one for road stains.
+const DECO_TINT := Color(1.0, 0.86, 0.76)      # sit the flat art in the golden-hour light
+var _deco_wall: SurfaceTool
+var _deco_road: SurfaceTool
 
 
 func _init() -> void:
@@ -90,6 +97,10 @@ func _dress() -> void:
 	_build_barriers()
 	_build_poles()
 	_build_start_area()
+	_build_billboards()
+	_build_far_ships()
+	_build_road_stains()
+	_deco_flush()
 	# 3D skyline removed in v0.25: the painted sky panorama has its own skyline.
 	_build_blimp()
 
@@ -173,6 +184,7 @@ func _build_yards() -> void:
 				sheds_c.append(WAREHOUSE_COLS[_rng.randi() % WAREHOUSE_COLS.size()])
 				if _rng.randf() < 0.6:
 					_graffiti(c, r * side, f, off - dep * 0.5, h)
+				_shed_decals(c, r * side, f, off - dep * 0.5, h, w)
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
 				var cols := int((chunk - 4.0) / 6.6)
@@ -434,6 +446,9 @@ func _build_barriers() -> void:
 func _build_poles() -> void:
 	var px: Array = []
 	var pc: Array = []
+	var crown_x: Array = []
+	var bat_x: Array = []
+	var flag_i := 0
 	var d := 20.0
 	var flip := 1.0
 	while d < length:
@@ -447,9 +462,24 @@ func _build_poles() -> void:
 			pc.append(Color(0.35, 0.27, 0.2))
 			px.append(Transform3D(_scaled(b, Vector3(2.6, 0.2, 0.2)), base + Vector3(0, 9.2, 0)))
 			pc.append(Color(0.3, 0.24, 0.18))
+			# Tattered flag hanging from the arm, facing the road. The vampire-teeth crew
+			# owns the back half of the lap; the crown flies everywhere else.
+			var frac := d / length
+			var bat := (frac > 0.5 and frac < 0.8) or flag_i % 3 == 2
+			var fb := Basis(f, Vector3.UP, f.cross(Vector3.UP))
+			(bat_x if bat else crown_x).append(Transform3D(fb, base + Vector3(0, 6.6, 0)))
+			flag_i += 1
 		d += 26.0
 		flip = -flip
 	_multimesh(BoxMesh.new(), _vc_toon(), px, pc)
+	for pair: Array in [["res://deco_flag_crown.png", crown_x], ["res://deco_flag_bat.png", bat_x]]:
+		var tex: Texture2D = load(pair[0])
+		var qm := QuadMesh.new()
+		qm.size = Vector2(2.5, 2.5 * float(tex.get_height()) / float(tex.get_width()))
+		var cols: Array = []
+		for _i in (pair[1] as Array).size():
+			cols.append(Color.WHITE)
+		_multimesh(qm, _card_mat(pair[0], false, true), pair[1], cols)
 
 
 # ---------------------------------------------------------------- start area
@@ -467,9 +497,9 @@ func _build_start_area() -> void:
 	for side: float in [-1.0, 1.0]:
 		_box(gantry, Vector3(0.7, 8.0, 0.7), Vector3(side * (ROAD_W * 0.5 + 0.9), 4.0, 0), rust)
 	_box(gantry, Vector3(ROAD_W + 2.6, 1.8, 0.7), Vector3(0, 7.6, 0), Rider.toon_material(Color(0.12, 0.1, 0.1), false))
-	var title := _sign_label("DOCKSIDE RUN", Color(1.0, 0.82, 0.25), 64)
-	title.position = Vector3(0, 7.6, 0.4)
-	gantry.add_child(title)
+	var bw := 10.0
+	var bh := bw * 662.0 / 1600.0
+	_card(gantry, _card_mat("res://deco_banner_dockside.png"), Vector2(bw, bh), Transform3D(Basis.IDENTITY, Vector3(0, 8.5 - bh * 0.5, 0.42)))
 	var back := _sign_label("FINISH", Color(1.0, 0.4, 0.6), 64)
 	back.position = Vector3(0, 7.6, -0.4)
 	back.rotation.y = PI
@@ -567,3 +597,188 @@ func _process(delta: float) -> void:
 			train.visible = true
 		else:
 			train.visible = false
+
+
+# ---------------------------------------------------------------- signage + decals (v0.27)
+
+func _card_mat(path: String, blend := false, double := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(path)
+	m.albedo_color = DECO_TINT
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if blend:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	elif path.ends_with(".png"):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.45
+	if double:
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _card(parent: Node3D, mat: Material, size: Vector2, xf: Transform3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = xf
+	parent.add_child(mi)
+	return mi
+
+
+## Queue one atlas sprite as a quad. xf: origin = centre, basis z = facing direction,
+## basis y = the sprite's "up". height in metres; width follows the sprite's aspect.
+func _deco(name: String, xf: Transform3D, height: float, road := false) -> void:
+	if not DecoAtlas.RECTS.has(name):
+		return
+	var rc: Array = DecoAtlas.RECTS[name]
+	var w := height * float(rc[4]) / float(rc[5])
+	var st := _deco_road if road else _deco_wall
+	if st == null:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if road:
+			_deco_road = st
+		else:
+			_deco_wall = st
+	var x := xf.basis.x.normalized() * w * 0.5
+	var y := xf.basis.y.normalized() * height * 0.5
+	var o := xf.origin
+	var corners := [o - x + y, o + x + y, o + x - y, o - x - y]
+	var uvs := [Vector2(rc[0], rc[1]), Vector2(rc[2], rc[1]), Vector2(rc[2], rc[3]), Vector2(rc[0], rc[3])]
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(xf.basis.z.normalized())
+		st.set_uv(uvs[k])
+		st.add_vertex(corners[k])
+
+
+func _deco_flush() -> void:
+	for pair: Array in [[_deco_wall, false], [_deco_road, true]]:
+		var st: SurfaceTool = pair[0]
+		if st == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := _card_mat("res://deco_atlas.png", pair[1], true)
+		if pair[1]:
+			m.albedo_color = Color(0.9, 0.82, 0.78, 0.85)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+## Posters, crests, stencils, stickers and rust streaks on a warehouse wall facing the road.
+## away points from the road into the wall; the wall face is face_off from the road centre.
+func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: float, w: float) -> void:
+	# Sprite basis: z faces the road (-away), y up, x = y cross z so the art is not mirrored.
+	var zf := -away.normalized()
+	var wall := Basis(Vector3.UP.cross(zf).normalized(), Vector3.UP, zf)
+	var layer := 0.0
+	var items: Array = []    # [name, along, y, height]
+	for k in _rng.randi_range(1, 3):
+		var rh := _rng.randf_range(3.0, 5.5)
+		items.append(["rust_%d" % _rng.randi_range(0, 10), _rng.randf_range(-w * 0.45, w * 0.45), h - rh * 0.5 - 0.1, rh])
+	if h > 11.0 and _scrapkings < 2 and _rng.randf() < 0.5:
+		_scrapkings += 1
+		items.append(["scrapking", 0.0, h - 3.2, 4.6])
+	for end: float in [-1.0, 1.0]:
+		var along := end * w * _rng.randf_range(0.22, 0.36)
+		var roll := _rng.randf()
+		if roll < 0.35:
+			var n := _rng.randi_range(1, 3)
+			for k in n:
+				items.append(["poster", along + (k - (n - 1) * 0.5) * 2.5, 2.6, 3.3])
+		elif roll < 0.55:
+			items.append(["crest", along, 3.6, 4.6])
+		elif roll < 0.7:
+			items.append(["hazard_seven", along, 3.8, 4.6])
+		elif roll < 0.82:
+			items.append([["hazard_danger", "hazard_noentry"][_rng.randi() % 2], along, 2.2, 1.6])
+		else:
+			for k in _rng.randi_range(2, 4):
+				var sn: String = "sticker_" + ["flame", "koi", "bunny", "viking", "crown", "piston"][_rng.randi() % 6]
+				items.append([sn, along + _rng.randf_range(-1.6, 1.6), _rng.randf_range(1.0, 2.6), 0.9])
+	for it: Array in items:
+		layer += 0.004
+		var p := c + away * (face_off - 0.03 - layer) + f * float(it[1]) + Vector3(0, float(it[2]), 0)
+		_deco(it[0], Transform3D(wall, p), it[3])
+
+
+## Big hoardings on posts at the back of the walkway, angled toward oncoming riders.
+func _build_billboards() -> void:
+	var boards := ["res://deco_bb_piston.jpg", "res://deco_bb_blacktide.jpg"]
+	var mats := [_card_mat(boards[0]), _card_mat(boards[1])]
+	var post := Rider.toon_material(Color(0.3, 0.24, 0.2), false)
+	var back := Rider.toon_material(Color(0.16, 0.15, 0.15), false)
+	var placed := 0
+	for frac: float in [0.12, 0.27, 0.42, 0.57, 0.72, 0.88]:
+		var d := length * frac
+		if absf(d - _bridge_d) < 30.0:
+			continue
+		var side := 1.0 if placed % 2 == 0 else -1.0
+		var c := pos_at(d)
+		var f := forward_at(d)
+		var r := right_at(d)
+		var p := c + r * side * (ROAD_W * 0.5 + WALK_W + 1.2)
+		if not _clear_of_track(p, ROAD_W * 0.5 + WALK_W + 0.4):
+			continue
+		var n := (-r * side * 0.9 - f * 0.45).normalized()     # face the road and the riders coming
+		var root := Node3D.new()
+		root.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), p)
+		add_child(root)
+		var bw := 10.0
+		var bh := bw * 864.0 / 1536.0
+		var cy := 3.4 + bh * 0.5
+		for sx: float in [-3.4, 3.4]:
+			_box(root, Vector3(0.35, cy + bh * 0.5, 0.35), Vector3(sx, (cy + bh * 0.5) * 0.5, -0.35), post)
+		_box(root, Vector3(bw + 0.3, bh + 0.3, 0.2), Vector3(0, cy, -0.12), back)
+		_card(root, mats[placed % 2], Vector2(bw, bh), Transform3D(Basis.IDENTITY, Vector3(0, cy, 0.0)))
+		placed += 1
+
+
+## Flat cut-out ships far out on the water: cheap scenery seen across the harbour.
+func _build_far_ships() -> void:
+	var mat := _card_mat("res://deco_ship.png")
+	mat.albedo_color = Color(0.86, 0.72, 0.64)
+	for frac: float in [0.2, 0.45, 0.66, 0.9]:
+		var d := length * frac
+		var c := pos_at(d)
+		var out := outward_at(d)
+		var w := 190.0
+		var h := w * 645.0 / 2048.0
+		var p := Vector3(c.x, water_y, c.z) + out * (QUAY_W + 260.0)
+		if not _clear_of_track(p, 150.0):
+			continue
+		var n := Vector3(-out.x, 0, -out.z).normalized()
+		var xf := Transform3D(Basis.looking_at(-n, Vector3.UP), p + Vector3(0, h * 0.5 - 2.5, 0))
+		_card(self, mat, Vector2(w, h), xf)
+
+
+## Oil splats on the straights and black skid marks through the corners.
+func _build_road_stains() -> void:
+	var d := 25.0
+	while d < length - 10.0:
+		var c := pos_at(d)
+		var f := forward_at(d)
+		var r := right_at(d)
+		var k := curvature_at(d)
+		var lat := _rng.randf_range(-ROAD_W * 0.38, ROAD_W * 0.38)
+		var p := c + r * lat + Vector3(0, 0.05, 0)
+		var a := _rng.randf() * TAU
+		var nm := "oil_%d" % _rng.randi_range(0, 12)
+		var hh := _rng.randf_range(0.9, 2.2)
+		var step := _rng.randf_range(14.0, 26.0)
+		if absf(k) > 0.009:
+			# skids run along the road, drifting a little toward the outside of the corner
+			a = _rng.randf_range(-0.12, 0.12) + signf(k) * 0.08
+			nm = "skid_%d" % _rng.randi_range(0, 8)
+			hh = _rng.randf_range(1.0, 1.6)
+			step = _rng.randf_range(10.0, 18.0)
+		var xa := f.rotated(Vector3.UP, a)
+		# flat on the road: z = up, x along the mark, y = z cross x
+		var b := Basis(xa, Vector3.UP.cross(xa).normalized(), Vector3.UP)
+		_deco(nm, Transform3D(b, p), hh, true)
+		d += step
