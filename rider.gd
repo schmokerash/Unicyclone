@@ -34,28 +34,28 @@ var peg := Vector3(0.3, 0.35, 0.0)
 const GLB_MECHS := {
 	"sakura": {
 		"body": "res://sakura_body.glb", "wheel": "",   # tyre left in the body: static wheel
-		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "r": 0.55,
+		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "tyre_hw": 0.199, "r": 0.55,
 		"hip": Vector3(0.0, 1.080, 0.400), "bars": Vector3(0.330, 1.210, -0.050),
 		"peg": Vector3(0.300, 0.355, 0.300), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
 	},
 	"jett_combo": {
 		"body": "res://jett_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.358, 0.056), "r_model": 0.597, "r": 0.621,
+		"hub": Vector3(0.0, -0.358, 0.056), "r_model": 0.597, "tyre_hw": 0.185, "r": 0.621,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.390, 0.840), "char_height": 1.75,
 	},
 	"diesel_combo": {
 		"body": "res://diesel_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.420, 0.210), "r_model": 0.530, "r": 0.583,
+		"hub": Vector3(0.0, -0.420, 0.210), "r_model": 0.530, "tyre_hw": 0.170, "r": 0.583,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(0.0, 1.485, 0.840), "char_height": 1.85,
 	},
 	"koi_combo": {
 		"body": "res://koi_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
-		"hub": Vector3(0.0, -0.432, 0.185), "r_model": 0.518, "r": 0.539,
+		"hub": Vector3(0.0, -0.432, 0.185), "r_model": 0.518, "tyre_hw": 0.142, "r": 0.539,
 		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
 		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
 		"exhaust": Vector3(-0.26, 1.14, 0.81), "char_height": 1.75,
@@ -69,14 +69,14 @@ const GLB_MECHS := {
 	},
 	"apoc": {
 		"body": "res://bike_apoc.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.121, -0.114, 0.000), "r_model": 0.838, "r": 0.617,
+		"hub": Vector3(-0.121, -0.114, 0.000), "r_model": 0.838, "tyre_hw": 0.205, "r": 0.617,
 		"hip": Vector3(0.0, 0.990, 0.400), "bars": Vector3(0.300, 1.170, 0.120),
 		"peg": Vector3(0.300, 0.355, -0.200), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 1.169, 0.767), "char_height": 1.75,
 	},
 	"bunny": {
 		"body": "res://bike_bunny.glb", "wheel": "", "yaw": -PI / 2,
-		"hub": Vector3(-0.183, -0.104, 0.000), "r_model": 0.828, "r": 0.606,
+		"hub": Vector3(-0.183, -0.104, 0.000), "r_model": 0.828, "tyre_hw": 0.200, "r": 0.606,
 		"hip": Vector3(0.0, 0.990, 0.330), "bars": Vector3(0.320, 1.170, 0.030),
 		"peg": Vector3(0.320, 0.330, 0.300), "crank_len": 0.08, "pedal_x": 0.280,
 		"exhaust": Vector3(0.000, 0.934, 0.825), "char_height": 1.75,
@@ -145,6 +145,8 @@ var steam: Array[GPUParticles3D] = []
 
 var wet := 0.0          ## 0 dry road, 1 soaked (spray amount)
 var wheel_angle := 0.0
+var wheel_fx: Array[ShaderMaterial] = []   ## fake-spin overlays on fused tyres (v0.29)
+var _spin_phase := 0.0
 var crank_angle := 0.0
 var t := 0.0
 var bubble_time := 0.0
@@ -535,14 +537,19 @@ func animate(delta: float, speed: float, rpm: float, turn_lean: float, wobble: f
 	_update_legs()
 
 	# Effects
-	var spraying := wet > 0.01 and speed > 1.5
-	spray.emitting = spraying
-	if spraying:
-		spray.amount_ratio = clampf(speed / 9.0, 0.15, 1.0) * wet
+	spray.emitting = false      # wheel spray removed (v0.29)
+	if not wheel_fx.is_empty():
+		var w := speed / WHEEL_R
+		_spin_phase += minf(w, 5.0) * delta    # capped so the streaks never strobe backwards
+		var bl := clampf(w / 14.0, 0.0, 1.0)
+		for m in wheel_fx:
+			m.set_shader_parameter("phase", _spin_phase)
+			m.set_shader_parameter("blur", bl)
 	var sparking := (absf(turn_lean) > 0.16 and speed > 5.0) or flail > 0.5
 	sparks.emitting = sparking
 	for s in steam:
-		s.amount_ratio = 1.0 if boosting else 0.45
+		s.emitting = boosting          # exhaust steam only on boost (v0.29)
+		s.amount_ratio = 1.0
 
 	if bubble_time > 0.0:
 		bubble_time -= delta
@@ -926,6 +933,8 @@ func _build_glb_mech(md: Dictionary) -> void:
 		wheel.position = -(rot * (hub_m * s))
 		wheel_pivot.add_child(wheel)
 		_toonify(wheel, 0.0)
+	elif md.has("tyre_hw"):
+		_build_wheel_fx(float(md["tyre_hw"]) * s)
 	for side: float in [-1.0, 1.0]:
 		var st := _particles(14, 1.1, 0.3, Color(0.95, 0.95, 0.95, 0.42), Vector3(0, 0.6, 1), 15.0, 0.8, 1.6, Vector3(0, 0.6, 0), 3.5)
 		st.position = exhaust_pos + Vector3(0.06 * side, 0, 0)
@@ -1255,3 +1264,42 @@ static func toon_material(c: Color, with_outline := true) -> StandardMaterial3D:
 
 func _toon(c: Color) -> StandardMaterial3D:
 	return toon_material(c, true)
+
+
+## Fake spin for a tyre that is fused into the body mesh: a streak disc on each side of the
+## tyre plus a thin streak shell round the tread (wheel_blur.gdshader). hw = tyre half width, m.
+func _build_wheel_fx(hw: float) -> void:
+	var shader: Shader = load("res://wheel_blur.gdshader")
+	var hub := Vector3(0, WHEEL_R, 0)
+	for side: float in [-1.0, 1.0]:
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		var q := QuadMesh.new()
+		q.size = Vector2(WHEEL_R * 2.0, WHEEL_R * 2.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = hub + Vector3(side * (hw + 0.012), 0, 0)
+		mi.rotation = Vector3(0, PI / 2, 0)
+		lean_root.add_child(mi)
+		wheel_fx.append(m)
+	var mb := ShaderMaterial.new()
+	mb.shader = shader
+	mb.set_shader_parameter("band", true)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = WHEEL_R * 1.012
+	cyl.bottom_radius = WHEEL_R * 1.012
+	cyl.height = hw * 1.5
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.radial_segments = 48
+	cyl.rings = 1
+	var mc := MeshInstance3D.new()
+	mc.mesh = cyl
+	mc.material_override = mb
+	mc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mc.position = hub
+	mc.rotation = Vector3(0, 0, PI / 2)
+	lean_root.add_child(mc)
+	wheel_fx.append(mb)

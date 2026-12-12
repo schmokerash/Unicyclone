@@ -77,3 +77,8 @@ posters, crest, Scrap King sign, stencils, stickers, rust streaks, oil splats, s
 ## v0.28
 Removed Claude's placeholder slogan text (wall graffiti, crane/ship/bridge/blimp signs, start-area text banner);
 only Ash's art remains, plus the functional FINISH sign. The start-area banner pole now flies a crown flag.
+
+## v0.29
+Wheel spray removed; exhaust steam only while boosting. Fake wheel spin for the fused-tyre models:
+`wheel_blur.gdshader` streak discs on both tyre sidewalls plus a streak shell over the tread
+(`tyre_hw` per bike in GLB_MECHS), speed-capped so it never strobes, smearing into blur arcs when fast.
