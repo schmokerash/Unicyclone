@@ -280,10 +280,9 @@ func _bridge_guess() -> float:
 # ---------------------------------------------------------------- cranes + ship
 
 func _build_cranes() -> void:
-	var steel := _steel(Color(1.0, 1.0, 1.0))
-	var dark := _steel(Color(0.35, 0.33, 0.33))
-	var house := _steel(Color(0.85, 0.85, 0.85), 2.0)
-	var cable := Rider.toon_material(Color(0.1, 0.1, 0.1), false)
+	var crane_scene: PackedScene = load("res://dock_crane.glb")
+	var yellow := _steel(Color(1.0, 1.0, 1.0), 2.5)
+	yellow.set_shader_parameter("tex", load("res://tex_yellowsteel.jpg"))
 	var count := 6
 	for i in count:
 		var d := length * (float(i) + 0.15) / float(count)
@@ -297,23 +296,15 @@ func _build_cranes() -> void:
 		var crane := Node3D.new()
 		crane.transform = Transform3D(Basis.looking_at(r * side, Vector3.UP), base)
 		add_child(crane)
-		for lx: float in [-5.0, 5.0]:
-			for lz: float in [-5.0, 5.0]:
-				_box(crane, Vector3(1.0, 30.0, 1.0), Vector3(lx, 15.0, lz), steel)
-		for y: float in [12.0, 29.0]:
-			_box(crane, Vector3(11.0, 1.0, 1.0), Vector3(0, y, -5.0), steel)
-			_box(crane, Vector3(11.0, 1.0, 1.0), Vector3(0, y, 5.0), steel)
-			_box(crane, Vector3(1.0, 1.0, 11.0), Vector3(-5.0, y, 0), steel)
-			_box(crane, Vector3(1.0, 1.0, 11.0), Vector3(5.0, y, 0), steel)
-		_box(crane, Vector3(8.0, 5.0, 9.0), Vector3(0, 32.5, 0), house)
-		_box(crane, Vector3(2.2, 2.2, 52.0), Vector3(0, 31.0, -26.0), steel, Vector3(0.03, 0, 0))
-		_box(crane, Vector3(2.0, 2.0, 16.0), Vector3(0, 31.0, 12.0), steel)
-		_box(crane, Vector3(4.0, 4.0, 4.0), Vector3(0, 29.5, 18.0), dark)
-		_box(crane, Vector3(0.6, 12.0, 0.6), Vector3(0, 37.0, 0), steel)
-		var hang := 12.0 + _rng.randf_range(0.0, 8.0)
-		_box(crane, Vector3(0.15, hang, 0.15), Vector3(0, 30.0 - hang * 0.5, -40.0), cable)
-		var cont := _box(crane, Vector3(2.44, 2.6, 6.06), Vector3(0, 30.0 - hang - 1.3, -40.0), Rider.toon_material(CONTAINER_COLS[i % CONTAINER_COLS.size()], false), Vector3(0, 0.6, 0))
-		cont.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# v0.43: Ash's 40 t lattice dock crane, scaled to ~35 m, chipped yellow paint; jib out over the water
+		var m: Node3D = crane_scene.instantiate()
+		m.scale = Vector3.ONE * (35.0 / 818.0)
+		m.rotation = Vector3(0, PI + _rng.randf_range(-0.25, 0.25), 0)
+		m.position = Vector3(0, 417.5 * 35.0 / 818.0, 0)
+		crane.add_child(m)
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = yellow
+		_rng.randf_range(0.0, 8.0)   # keep the random sequence (scenery layout) unchanged
 
 
 func _build_ship() -> void:

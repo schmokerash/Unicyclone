@@ -142,3 +142,6 @@ Ash's re-edited shop fronts (full rectangles, no sky); each shop building sized 
 
 ## v0.42
 Five more of Ash's ads (Rust Cola, Wave 88.7, Dragon Noodle, Pixel Palace, Gearhead Garage); seven brands rotate round ten hoardings.
+
+## v0.43
+`dock_crane.glb` (Ash's 40 t lattice crane FBX converted to GLB, ~23k tris) replaces the box cranes: ~35 m tall, jib over the water, `tex_yellowsteel.jpg` (riveted steel recoloured to chipped aged yellow).
