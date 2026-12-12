@@ -133,3 +133,6 @@ and `nomad.glb` removed — every racer is now a single combined Meshy model.
 ## v0.39
 Shops are now standalone buildings (`_build_shop`): Ash's front on the road face, brick sides/back, roof, open
 ground either side; no longer pasted onto warehouse walls. New brick texture (no ghost lettering).
+
+## v0.40
+Rider posters cut back: ~12% of wall ends get one (sometimes a pair, spaced 3.4 m) instead of 45% getting runs of 2-4.

@@ -685,15 +685,16 @@ func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: flo
 		if absf(along) > w * 0.46:
 			continue
 		var roll := _rng.randf()
-		if roll < 0.45:
-			var n := _rng.randi_range(2, 4)
+		if roll < 0.2 and _rng.randf() < 0.6:
+			# posters: fewer and more spread out (v0.40) — a single sheet, sometimes a pair
+			var n := 1 if _rng.randf() < 0.7 else 2
 			for k in n:
 				var pn: String
-				if bat_turf and _rng.randf() < 0.6:
+				if bat_turf and _rng.randf() < 0.5:
 					pn = "poster_thorne"
 				else:
 					pn = ["poster", "poster_sakura", "poster_ravi", "poster_pixie", "poster_magnus", "poster_mika", "poster_thorne"][_rng.randi() % 7]
-				items.append([pn, along + (k - (n - 1) * 0.5) * 2.4, 2.6, 3.2])
+				items.append([pn, along + (k - (n - 1) * 0.5) * 3.4, 2.6, 3.2])
 		elif roll < 0.6:
 			items.append(["crest", along, 3.6, 4.6])
 		elif roll < 0.7:
