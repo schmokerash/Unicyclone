@@ -32,6 +32,12 @@ var _train_t := 0.0
 var _bridge_d := 0.0
 var _graffiti_used := 0
 var _scrapkings := 0
+# v0.44 props (Ash's models). Own RNG so adding props never reshuffles the scenery layout.
+var _prop_rng := RandomNumberGenerator.new()
+var _props := {}            # key -> Array of Transform3D, flushed as MultiMeshes in _props_flush()
+var _prop_cache := {}
+var _fires: Array[OmniLight3D] = []
+var _fire_t := 0.0
 var _shops := 0
 # Ash's shop fronts (v0.38): [texture, width / height]
 # [texture, width / height, fraction of the art's height that is solid wall (the rest is roof/sky cut-out)]
@@ -95,6 +101,7 @@ func setup_environment(parent: Node) -> DirectionalLight3D:
 
 func _dress() -> void:
 	water_y = min_y - 2.5
+	_prop_rng.seed = 4242
 	_build_water()
 	_build_docks()
 	_build_yards()
@@ -108,6 +115,8 @@ func _dress() -> void:
 	_build_far_ships()
 	_build_road_stains()
 	_deco_flush()
+	_build_lamps()
+	_props_flush()
 	# 3D skyline removed in v0.25: the painted sky panorama has its own skyline.
 	# blimp removed in v0.31
 
@@ -198,8 +207,13 @@ func _build_yards() -> void:
 					sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
 					sheds_c.append(shed_col)
 				_shed_decals(c, r * side, f, off - dep * 0.5, h, w, mid / length)
+				_shed_props(c, r * side, f, off - dep * 0.5, Vector3(p.x, c.y + 0.1, p.z), h, w, dep)
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
+				if _prop_rng.randf() < 0.4:
+					var fp := c + r * side * (ROAD_W * 0.5 + WALK_W + 1.2) + f * _prop_rng.randf_range(-chunk * 0.3, chunk * 0.3)
+					if _clear_of_track(fp, ROAD_W * 0.5 + WALK_W + 0.4):
+						_put("forklift", Transform3D(Basis.looking_at(f * (1.0 if _prop_rng.randf() < 0.5 else -1.0), Vector3.UP), Vector3(fp.x, c.y + 0.1, fp.z)))
 				var cols := int((chunk - 4.0) / 6.6)
 				for col in cols:
 					for row in 2:
@@ -221,8 +235,15 @@ func _build_yards() -> void:
 					var p := c + r * side * off + f * _rng.randf_range(-chunk * 0.4, chunk * 0.4)
 					if not _clear_of_track(p, ROAD_W * 0.5 + WALK_W + 0.8):
 						continue
-					barrel_x.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(p.x, c.y + 0.1 + 0.45, p.z)))
-					barrel_c.append([Color(0.55, 0.25, 0.15), Color(0.2, 0.35, 0.6), Color(0.85, 0.65, 0.15)][_rng.randi() % 3])
+					var bb := Basis(Vector3.UP, _rng.randf() * TAU)
+					_rng.randi()   # (was the barrel colour) keeps the layout sequence
+					var gp := Vector3(p.x, c.y + 0.1, p.z)
+					if _prop_rng.randf() < 0.2:
+						# tipped over, lying on its side
+						_put("drum%d" % _prop_rng.randi_range(0, 3), Transform3D(bb * Basis(Vector3.RIGHT, PI / 2), gp + Vector3(0, 0.3, 0)))
+					else:
+						_put("drum%d" % _prop_rng.randi_range(0, 3), Transform3D(bb, gp))
+				_lot_props(c, r * side, f, chunk)
 		d += chunk
 	var shed_mat := _shader_mat("res://warehouse.gdshader")
 	shed_mat.set_shader_parameter("wall_tex", load("res://tex_corrugated.jpg"))
@@ -237,18 +258,23 @@ func _build_yards() -> void:
 	brick_mat.set_shader_parameter("tile", 6.5)
 	if not brick_x.is_empty():
 		_multimesh(BoxMesh.new(), brick_mat, brick_x, brick_c)
+	# v0.44: a quarter of the containers use Ash's textured container model (same unit-cube transforms)
+	var keep_x: Array = []
+	var keep_c: Array = []
+	for bi in box_x.size():
+		if _prop_rng.randf() < 0.25:
+			_put("container", box_x[bi])
+		else:
+			keep_x.append(box_x[bi])
+			keep_c.append(box_c[bi])
+	box_x = keep_x
+	box_c = keep_c
 	var box_mat := _shader_mat("res://warehouse.gdshader")
 	box_mat.set_shader_parameter("doors", false)
 	box_mat.set_shader_parameter("wall_tex", load("res://tex_container.jpg"))
 	box_mat.set_shader_parameter("roof_tex", load("res://tex_container.jpg"))
 	box_mat.set_shader_parameter("tile", 2.6)
 	_multimesh(BoxMesh.new(), box_mat, box_x, box_c)
-	var barrel := CylinderMesh.new()
-	barrel.top_radius = 0.3
-	barrel.bottom_radius = 0.3
-	barrel.height = 0.9
-	barrel.radial_segments = 10
-	_multimesh(barrel, _vc_toon(), barrel_x, barrel_c)
 
 
 func _graffiti(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: float) -> void:
@@ -305,6 +331,10 @@ func _build_cranes() -> void:
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).material_override = yellow
 		_rng.randf_range(0.0, 8.0)   # keep the random sequence (scenery layout) unchanged
+		for wz: float in [-13.0, 13.0]:
+			if _prop_rng.randf() < 0.6:
+				var wp := c + r * side * (QUAY_W - 2.6) + forward_at(d) * wz
+				_put("winch", Transform3D(Basis.looking_at(r * side, Vector3.UP), Vector3(wp.x, c.y + 0.1, wp.z)))
 
 
 func _build_ship() -> void:
@@ -417,16 +447,14 @@ func _build_barriers() -> void:
 				cone_c.append(Color(1.0, 0.45, 0.1))
 			i += 1
 		d += 3.0
-	_multimesh(BoxMesh.new(), _vc_toon(), jx, jc)
+	# v0.44: Ash's orange plastic and worn concrete barriers alternate (unit-cube transforms as before)
+	for bi in jx.size():
+		_put("barrier_orange" if bi % 2 == 0 else "barrier_worn", jx[bi])
 	var board := BoxMesh.new()
 	board.size = Vector3(2.8, 1.0, 0.15)
 	_multimesh(board, _shader_mat("res://chevron.gdshader"), cx, cc)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.03
-	cone.bottom_radius = 0.24
-	cone.height = 0.6
-	cone.radial_segments = 8
-	_multimesh(cone, _vc_toon(), cone_x, cone_c)
+	for cx2: Transform3D in cone_x:
+		_put("cone", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), cx2.origin - Vector3(0, 0.3, 0)))
 
 
 func _build_poles() -> void:
@@ -557,6 +585,11 @@ func _build_blimp() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _fires.is_empty():
+		_fire_t += delta
+		for fi in _fires.size():
+			var fl: OmniLight3D = _fires[fi]
+			fl.light_energy = 1.6 + sin(_fire_t * 13.0 + fi * 1.7) * 0.35 + sin(_fire_t * 29.0 + fi) * 0.2
 	if blimp != null:
 		_blimp_t += delta * 0.02
 		var p := Vector3(cos(_blimp_t) * 260.0, 90.0, sin(_blimp_t) * 190.0)
@@ -837,4 +870,265 @@ func _build_shop(c: Vector3, away: Vector3, f: Vector3) -> bool:
 	var mat := _card_mat(shop[0])
 	mat.albedo_color = Color(1.0, 0.94, 0.88)
 	_card(root, mat, Vector2(sw, sh), Transform3D(Basis(Vector3.UP, PI), Vector3(0, sh * 0.5, -depth * 0.5 - 0.04)))
+	if _prop_rng.randf() < 0.75:
+		var pside := 1.0 if _prop_rng.randf() < 0.5 else -1.0
+		var pp := p - away * (depth * 0.5 + 0.7) + f * pside * (sw * 0.5 + 1.0)
+		_put("phone", Transform3D(Basis.looking_at(away, Vector3.UP), Vector3(pp.x, c.y + 0.1, pp.z)))
 	return true
+
+
+# ---------------------------------------------------------------- Ash's props (v0.44)
+
+# key -> [file, mode, target, part]: mode "unit" = fitted to a unit cube (reuses box transforms),
+# "h" = real proportions scaled to target height, "len" = scaled to target length; part = node index or -1.
+const PROPS := {
+	"container": ["res://prop_container.glb", "unit", 1.0, -1, 0.0],
+	"barrier_orange": ["res://prop_orange_barrier.glb", "unit", 1.0, -1, PI / 2],
+	"barrier_worn": ["res://prop_worn_barrier.glb", "unit", 1.0, -1, PI / 2],
+	"cone": ["res://prop_cones.glb", "h", 0.7, -1, 0.0],
+	"drum0": ["res://prop_barrels.glb", "h", 0.9, 0, 0.0],
+	"drum1": ["res://prop_barrels.glb", "h", 0.9, 1, 0.0],
+	"drum2": ["res://prop_barrels.glb", "h", 0.85, 2, 0.0],
+	"drum3": ["res://prop_barrels.glb", "h", 0.75, 3, 0.0],
+	"crates": ["res://prop_crates.glb", "h", 1.2, -1, 0.0],
+	"car": ["res://prop_car.glb", "len", 5.3, -1, 0.0],
+	"dumpster": ["res://prop_dumpster.glb", "h", 1.5, -1, 0.0],
+	"forklift": ["res://prop_forklift.glb", "h", 2.4, -1, 0.0],
+	"winch": ["res://prop_winch.glb", "h", 1.1, -1, 0.0],
+	"phone": ["res://prop_phone.glb", "h", 2.3, -1, 0.0],
+	"lamp": ["res://prop_lamp.glb", "h", 5.6, -1, 0.0],
+	"watertower": ["res://prop_watertower.glb", "h", 9.0, -1, 0.0],
+}
+
+
+func _put(key: String, xf: Transform3D) -> void:
+	if not _props.has(key):
+		_props[key] = []
+	(_props[key] as Array).append(xf)
+
+
+func _local_xf(n: Node, root: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var cur := n
+	while cur != null and cur != root:
+		if cur is Node3D:
+			t = (cur as Node3D).transform * t
+		cur = cur.get_parent()
+	return t
+
+
+## Load a prop scene and bake it into one ArrayMesh, normalised as PROPS describes.
+func _prop_mesh(key: String) -> ArrayMesh:
+	if _prop_cache.has(key):
+		return _prop_cache[key]
+	var spec: Array = PROPS[key]
+	var root: Node = (load(spec[0]) as PackedScene).instantiate()
+	var mis: Array = root.find_children("*", "MeshInstance3D", true, false)
+	if int(spec[3]) >= 0:
+		mis = [mis[int(spec[3])]]
+	var pre := Basis(Vector3.UP, float(spec[4]))
+	var parts: Array = []      # [arrays, material, xform]
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for m in mis:
+		var mi := m as MeshInstance3D
+		var xf := Transform3D(pre, Vector3.ZERO) * _local_xf(mi, root)
+		if int(spec[3]) >= 0:
+			xf.origin = pre * Vector3.ZERO   # single part: ignore its layout offset
+		for si in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(si)
+			for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+				var w := xf * v
+				lo = lo.min(w)
+				hi = hi.max(w)
+			parts.append([arr, mi.get_active_material(si), xf])
+	root.free()
+	var size := hi - lo
+	var centre := Vector3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
+	var post: Transform3D
+	match str(spec[1]):
+		"unit":
+			centre.y = (lo.y + hi.y) * 0.5
+			post = Transform3D(Basis.from_scale(Vector3(1.0 / size.x, 1.0 / size.y, 1.0 / size.z)), Vector3.ZERO)
+		"len":
+			post = Transform3D(Basis.from_scale(Vector3.ONE * float(spec[2]) / maxf(size.x, size.z)), Vector3.ZERO)
+		_:
+			post = Transform3D(Basis.from_scale(Vector3.ONE * float(spec[2]) / size.y), Vector3.ZERO)
+	var am := ArrayMesh.new()
+	for pt: Array in parts:
+		var arr: Array = pt[0]
+		var xf: Transform3D = post * Transform3D(Basis.IDENTITY, -centre) * pt[2]
+		var nb := xf.basis.inverse().transposed()
+		var verts := PackedVector3Array()
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			verts.append(xf * v)
+		arr[Mesh.ARRAY_VERTEX] = verts
+		if arr[Mesh.ARRAY_NORMAL] != null:
+			var ns := PackedVector3Array()
+			for nv: Vector3 in arr[Mesh.ARRAY_NORMAL]:
+				ns.append((nb * nv).normalized())
+			arr[Mesh.ARRAY_NORMAL] = ns
+		if arr[Mesh.ARRAY_TANGENT] != null:
+			var ts: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+			for ti in range(0, ts.size(), 4):
+				var tv := (xf.basis * Vector3(ts[ti], ts[ti + 1], ts[ti + 2])).normalized()
+				ts[ti] = tv.x
+				ts[ti + 1] = tv.y
+				ts[ti + 2] = tv.z
+			arr[Mesh.ARRAY_TANGENT] = ts
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mat: Material = pt[1]
+		if key == "forklift":
+			var fm := StandardMaterial3D.new()
+			fm.albedo_color = Color(0.85, 0.62, 0.08)
+			fm.roughness = 0.6
+			fm.metallic = 0.3
+			mat = fm
+		am.surface_set_material(am.get_surface_count() - 1, mat)
+	_prop_cache[key] = am
+	return am
+
+
+func _props_flush() -> void:
+	# Split every prop type into 12 wedges round the harbour so off-screen ones are culled;
+	# only big props cast shadows, and small clutter fades out with distance.
+	const SECTORS := 12
+	for key: String in _props:
+		var xs: Array = _props[key]
+		var buckets: Array = []
+		for _b in SECTORS:
+			buckets.append([])
+		for xf: Transform3D in xs:
+			var a := atan2(xf.origin.z, xf.origin.x)
+			var bi := int(floor((a + PI) / TAU * SECTORS)) % SECTORS
+			(buckets[bi] as Array).append(xf)
+		var mesh := _prop_mesh(key)
+		for bx: Array in buckets:
+			if bx.is_empty():
+				continue
+			var cols: Array = []
+			for _i in bx.size():
+				cols.append(Color.WHITE)
+			var mmi := _multimesh(mesh, null, bx, cols)
+			mmi.material_override = null
+			if not key in ["container", "watertower", "car"]:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if key in ["cone", "phone", "winch", "drum0", "drum1", "drum2", "drum3", "crates", "dumpster", "forklift"]:
+				mmi.visibility_range_end = 150.0
+				mmi.visibility_range_end_margin = 20.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+## Junk lot extras: a wrecked car, crate stacks, a dumpster and a fire barrel.
+func _lot_props(c: Vector3, away: Vector3, f: Vector3, chunk: float) -> void:
+	var y := c.y + 0.1
+	var at := func(o: float, a: float) -> Vector3:
+		var q := c + away * (ROAD_W * 0.5 + WALK_W + o) + f * a
+		return Vector3(q.x, y, q.z)
+	var clear := func(q: Vector3, rad: float) -> bool:
+		return _clear_of_track(q, ROAD_W * 0.5 + WALK_W + rad)
+	if _prop_rng.randf() < 0.55:
+		var q: Vector3 = at.call(_prop_rng.randf_range(5.0, 11.0), _prop_rng.randf_range(-chunk * 0.3, chunk * 0.3))
+		if clear.call(q, 2.0):
+			_put("car", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q))
+	if _prop_rng.randf() < 0.6:
+		var q: Vector3 = at.call(_prop_rng.randf_range(4.0, 12.0), _prop_rng.randf_range(-chunk * 0.35, chunk * 0.35))
+		if clear.call(q, 3.0):
+			_put("crates", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q))
+	if _fires.size() < 10 and _prop_rng.randf() < 0.75:
+		var q: Vector3 = at.call(2.2, _prop_rng.randf_range(-chunk * 0.3, chunk * 0.3))
+		if clear.call(q, 0.5):
+			_fire_barrel(q)
+
+
+## Against a warehouse wall: a dumpster now and then; water towers on some roofs.
+func _shed_props(c: Vector3, away: Vector3, f: Vector3, face_off: float, base: Vector3, h: float, w: float, dep: float) -> void:
+	if _prop_rng.randf() < 0.35:
+		var end := 1.0 if _prop_rng.randf() < 0.5 else -1.0
+		var q := c + away * (face_off - 0.8) + f * end * w * _prop_rng.randf_range(0.3, 0.42)
+		_put("dumpster", Transform3D(Basis.looking_at(away, Vector3.UP), Vector3(q.x, c.y + 0.1, q.z)))
+	if h > 9.0 and _prop_rng.randf() < 0.22:
+		var q := base + away * _prop_rng.randf_range(-dep * 0.2, dep * 0.2) + f * _prop_rng.randf_range(-w * 0.3, w * 0.3)
+		_put("watertower", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q + Vector3(0, h, 0)))
+
+
+## A rusty drum with a fire in it: flames, embers and a flickering orange light.
+func _fire_barrel(q: Vector3) -> void:
+	_put("drum0", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q))
+	var top := q + Vector3(0, 0.88, 0)
+	var flames := GPUParticles3D.new()
+	flames.amount = 34
+	flames.lifetime = 0.7
+	flames.position = top
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.18
+	pm.direction = Vector3.UP
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.6
+	pm.initial_velocity_max = 1.3
+	pm.gravity = Vector3(0, 0.8, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.1
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 1.0))
+	sc.add_point(Vector2(1, 0.2))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.9, 0.5, 1.0))
+	g.add_point(0.4, Color(1.0, 0.45, 0.1, 0.9))
+	g.set_color(g.get_point_count() - 1, Color(0.5, 0.1, 0.05, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	flames.process_material = pm
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.65, 0.9)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	fm.vertex_color_use_as_albedo = true
+	fm.albedo_texture = Rider.soft_texture()
+	fm.albedo_color = Color(2.2, 1.5, 1.0)
+	quad.material = fm
+	flames.draw_pass_1 = quad
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flames)
+	var embers := flames.duplicate() as GPUParticles3D
+	embers.amount = 10
+	embers.lifetime = 1.8
+	var em := pm.duplicate() as ParticleProcessMaterial
+	em.initial_velocity_min = 1.2
+	em.initial_velocity_max = 2.4
+	em.spread = 30.0
+	em.scale_min = 0.08
+	em.scale_max = 0.14
+	embers.process_material = em
+	add_child(embers)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.55, 0.2)
+	light.omni_range = 7.0
+	light.light_energy = 1.6
+	light.position = top + Vector3(0, 0.4, 0)
+	add_child(light)
+	_fires.append(light)
+
+
+## Gooseneck street lamps along the outer edge of the pavement, heads leaning over the road.
+func _build_lamps() -> void:
+	var d := 33.0
+	var flip := -1.0
+	while d < length - 20.0:
+		if absf(d - _bridge_d) > 18.0 and d > 30.0:
+			var c := pos_at(d)
+			var r := right_at(d)
+			var base := c + r * flip * (ROAD_W * 0.5 + WALK_W - 0.5)
+			if _clear_of_track(base, ROAD_W * 0.5 + WALK_W - 1.0):
+				# lamp head points along local +Z: aim it at the road
+				_put("lamp", Transform3D(Basis.looking_at(r * flip, Vector3.UP), Vector3(base.x, c.y + 0.16, base.z)))
+		d += 38.0
+		flip = -flip

@@ -145,3 +145,12 @@ Five more of Ash's ads (Rust Cola, Wave 88.7, Dragon Noodle, Pixel Palace, Gearh
 
 ## v0.43
 `dock_crane.glb` (Ash's 40 t lattice crane FBX converted to GLB, ~23k tris) replaces the box cranes: ~35 m tall, jib over the water, `tex_yellowsteel.jpg` (riveted steel recoloured to chipped aged yellow).
+
+## v0.44: Ash's props
+`prop_*.glb` (simplified with gltfpack, textures ≤1K): container (25% of stacks), orange + worn concrete barriers
+(replace the box barriers), traffic cones, four oil-drum variants (junk lots, some tipped), fire barrels (flames,
+embers, flickering light), wrecked Caprice, wooden crates + pallet, dumpsters, forklifts (yellow), mooring winches
+by the cranes, phone boxes by shops, gooseneck street lamps, rooftop water towers. Cones/forklift/dumpster/lamp/car
+painted or re-textured in code. Props use their own RNG so the scenery layout is unchanged. Rendered as MultiMeshes
+split into 12 wedges (culling), shadows only on big props, small clutter fades beyond 150 m.
+Skipped: chain-link fence (170k tris/panel), plain concrete barrier (untextured, 80k), ICE3 train (modern, 185k).
