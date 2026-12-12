@@ -100,3 +100,8 @@ down (fainter, darker, kept inside the tyre edge). Blimp removed.
   race standings and beside the name in the rider viewer. Crew per rider is the `"crew"` key in main.gd
   (placeholder mapping: you=crown, Ravi=piston, Pixie=bunny, Magnus=viking, Mika=koi, Thorne=bat).
 - Sparks: thin velocity-stretched additive streaks, in short random bursts when cornering.
+
+## v0.33
+Thorne and Mika use their tyres exactly as Meshy made them (both already within ~3% of round); the
+tyre-rounding pass had flattened Thorne's tread blocks and pulled his headlight out of shape.
+Only use roundwheel.py on genuinely oval tyres (Diesel/Magnus).
