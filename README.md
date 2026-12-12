@@ -112,3 +112,9 @@ Thorne model replaced with Ash's fixed export (twin rear exhausts); hub/radius r
 ## v0.35
 Pixie is now a combined rider+bike model (`pixie_combo.glb`, ~145k tris, 2K, tyre as made — already round).
 Old `bike_bunny.glb` and `bunnygirl.glb` removed.
+
+## v0.36: you as a combined model, all riders at 4K
+- Player is now `sakura_combo.glb` (Ash's combined Sakura rider+bike); old `sakura_body.glb` and `rider.glb` removed.
+- Every rider model re-textured from Ash's original uploads: base colour 4096², normal map 2048²,
+  metal-roughness 1024² (`/home/claude/glbtex2.py` sizes by texture role). Magnus, Ravi's bike and Ravi's
+  rider keep their fitted geometry; only textures were swapped (`/home/claude/texinject.py`).

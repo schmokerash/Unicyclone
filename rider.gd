@@ -32,12 +32,12 @@ var crank_center := Vector3.ZERO   # pedal circle centre (lean_root space); defa
 const BIKE_SCALE := 0.85
 var peg := Vector3(0.3, 0.35, 0.0)
 const GLB_MECHS := {
-	"sakura": {
-		"body": "res://sakura_body.glb", "wheel": "",   # tyre left in the body: static wheel
-		"hub": Vector3(-0.19, -0.225, 0.0), "r_model": 0.73, "tyre_hw": 0.199, "r": 0.55,
-		"hip": Vector3(0.0, 1.080, 0.400), "bars": Vector3(0.330, 1.210, -0.050),
-		"peg": Vector3(0.300, 0.355, 0.300), "crank_len": 0.08, "pedal_x": 0.3,
-		"exhaust": Vector3(0.0, 1.07, 0.81), "char_height": 1.75,
+	"sakura_combo": {
+		"body": "res://sakura_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
+		"hub": Vector3(0.0, -0.334, 0.115), "r_model": 0.618, "tyre_hw": 0.153, "r": 0.637,
+		"hip": Vector3(0.0, 1.0, 0.3), "bars": Vector3(0.33, 1.2, 0.0),
+		"peg": Vector3(0.3, 0.35, 0.0), "crank_len": 0.08, "pedal_x": 0.3,
+		"exhaust": Vector3(0.0, 0.83, 0.83), "char_height": 1.75,
 	},
 	"diesel_combo": {
 		"body": "res://diesel_combo.glb", "wheel": "", "yaw": PI, "rider_included": true,
