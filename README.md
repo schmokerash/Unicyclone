@@ -139,3 +139,6 @@ Rider posters cut back: ~12% of wall ends get one (sometimes a pair, spaced 3.4 
 
 ## v0.41
 Ash's re-edited shop fronts (full rectangles, no sky); each shop building sized to its front (~6.8 m tall).
+
+## v0.42
+Five more of Ash's ads (Rust Cola, Wave 88.7, Dragon Noodle, Pixel Palace, Gearhead Garage); seven brands rotate round ten hoardings.

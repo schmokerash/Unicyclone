@@ -719,33 +719,37 @@ func _shed_decals(c: Vector3, away: Vector3, f: Vector3, face_off: float, h: flo
 
 ## Big hoardings on posts at the back of the walkway, angled toward oncoming riders.
 func _build_billboards() -> void:
-	var boards := ["res://deco_bb_piston.jpg", "res://deco_bb_blacktide.jpg"]
-	var mats := [_card_mat(boards[0]), _card_mat(boards[1])]
+	# v0.42: seven brands rotate round ten hoardings, alternating sides of the road
+	var boards := ["res://deco_bb_piston.jpg", "res://deco_bb_rust.jpg", "res://deco_bb_pixel.jpg", "res://deco_bb_blacktide.jpg",
+		"res://deco_bb_dragon.jpg", "res://deco_bb_wave.jpg", "res://deco_bb_gearhead.jpg"]
 	var post := _steel(Color(0.6, 0.52, 0.48), 2.0)
 	var back := _steel(Color(0.3, 0.28, 0.28), 2.0)
 	var placed := 0
-	for frac: float in [0.12, 0.27, 0.42, 0.57, 0.72, 0.88]:
-		var d := length * frac
+	var count := 10
+	for k in count:
+		var d := length * (0.06 + 0.88 * float(k) / float(count - 1))
 		if absf(d - _bridge_d) < 30.0:
-			continue
-		var side := 1.0 if placed % 2 == 0 else -1.0
+			d += 35.0
+		var side := 1.0 if k % 2 == 0 else -1.0
 		var c := pos_at(d)
 		var f := forward_at(d)
 		var r := right_at(d)
 		var p := c + r * side * (ROAD_W * 0.5 + WALK_W + 1.2)
 		if not _clear_of_track(p, ROAD_W * 0.5 + WALK_W + 0.4):
 			continue
+		var path: String = boards[placed % boards.size()]
+		var tex: Texture2D = load(path)
 		var n := (-r * side * 0.9 - f * 0.45).normalized()     # face the road and the riders coming
 		var root := Node3D.new()
 		root.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), p)
 		add_child(root)
 		var bw := 10.0
-		var bh := bw * 864.0 / 1536.0
+		var bh := bw * float(tex.get_height()) / float(tex.get_width())
 		var cy := 3.4 + bh * 0.5
 		for sx: float in [-3.4, 3.4]:
 			_box(root, Vector3(0.35, cy + bh * 0.5, 0.35), Vector3(sx, (cy + bh * 0.5) * 0.5, -0.35), post)
 		_box(root, Vector3(bw + 0.3, bh + 0.3, 0.2), Vector3(0, cy, -0.12), back)
-		_card(root, mats[placed % 2], Vector2(bw, bh), Transform3D(Basis.IDENTITY, Vector3(0, cy, 0.0)))
+		_card(root, _card_mat(path), Vector2(bw, bh), Transform3D(Basis.IDENTITY, Vector3(0, cy, 0.0)))
 		placed += 1
 
 
