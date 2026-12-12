@@ -182,8 +182,6 @@ func _build_yards() -> void:
 				var b := _scaled(Basis.looking_at(f, Vector3.UP), Vector3(dep, h, w))
 				sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
 				sheds_c.append(WAREHOUSE_COLS[_rng.randi() % WAREHOUSE_COLS.size()])
-				if _rng.randf() < 0.6:
-					_graffiti(c, r * side, f, off - dep * 0.5, h)
 				_shed_decals(c, r * side, f, off - dep * 0.5, h, w)
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
@@ -259,7 +257,6 @@ func _build_cranes() -> void:
 	var house := Rider.toon_material(Color(0.82, 0.8, 0.75), false)
 	var cable := Rider.toon_material(Color(0.1, 0.1, 0.1), false)
 	var count := 6
-	var labels := ["HARBOR CITY", "BUILT BY HANDS", "", "DOCK 7", "", "HARBOR CITY"]
 	for i in count:
 		var d := length * (float(i) + 0.15) / float(count)
 		var c := pos_at(d)
@@ -289,15 +286,6 @@ func _build_cranes() -> void:
 		_box(crane, Vector3(0.15, hang, 0.15), Vector3(0, 30.0 - hang * 0.5, -40.0), cable)
 		var cont := _box(crane, Vector3(2.44, 2.6, 6.06), Vector3(0, 30.0 - hang - 1.3, -40.0), Rider.toon_material(CONTAINER_COLS[i % CONTAINER_COLS.size()], false), Vector3(0, 0.6, 0))
 		cont.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var text: String = labels[i]
-		if text != "":
-			var l := _sign_label(text, Color(0.15, 0.12, 0.1), 72, 1.0)
-			l.shaded = true
-			l.outline_modulate = Color(0.9, 0.88, 0.82)
-			l.outline_size = 8
-			l.pixel_size = 0.028
-			l.position = Vector3(0, 32.5, 4.56)
-			crane.add_child(l)
 
 
 func _build_ship() -> void:
@@ -337,15 +325,6 @@ func _build_ship() -> void:
 	for k in 6:
 		var col: Color = CONTAINER_COLS[(k * 3) % CONTAINER_COLS.size()]
 		_box(root, Vector3(18.0, 5.2 + (k % 3) * 2.6, 12.0), Vector3(0, 14.6 + (k % 3) * 1.3, -44.0 + k * 13.5), Rider.toon_material(col, false))
-	var side := 1.0 if (-out).dot(root.transform.basis.x) > 0.0 else -1.0
-	var l := _sign_label("PEOPLE  MACHINES  TOMORROW", Color(0.95, 0.95, 0.92), 96, 1.0)
-	l.shaded = true
-	l.pixel_size = 0.05
-	l.outline_size = 6
-	l.outline_modulate = Color(0.1, 0.1, 0.12)
-	l.position = Vector3(11.2 * side, 7.5, -8.0)
-	l.rotation.y = PI / 2 * side
-	root.add_child(l)
 
 
 # ---------------------------------------------------------------- rail bridge + train
@@ -374,18 +353,6 @@ func _build_bridge() -> void:
 			continue
 		var h := deck_y - (water_y - c.y) + 1.0
 		_box(root, Vector3(2.4, h, 2.4), Vector3(0, deck_y - h * 0.5, -off), steel)
-	var l := _sign_label("RUST BELONGS TO DREAMERS", Color(0.95, 0.92, 0.85), 80, 1.0)
-	l.shaded = true
-	l.outline_size = 10
-	l.outline_modulate = Color(0.1, 0.08, 0.08)
-	l.pixel_size = 0.03
-	add_child(l)
-	l.global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), c - f * 4.4 + Vector3(0, deck_y + 2.0, 0))
-	var l2 := _sign_label("RIDE WEIRD", Color(1.0, 0.35, 0.6), 80, 1.0)
-	l2.shaded = true
-	l2.pixel_size = 0.03
-	add_child(l2)
-	l2.global_transform = Transform3D(Basis.looking_at(-f, Vector3.UP), c + f * 4.4 + Vector3(0, deck_y + 2.0, 0))
 
 	# Train
 	train = Node3D.new()
@@ -511,13 +478,8 @@ func _build_start_area() -> void:
 	banner.transform = Transform3D(Basis.looking_at(r, Vector3.UP).rotated(Vector3.UP, -0.5), pole_p)
 	add_child(banner)
 	_box(banner, Vector3(0.3, 12.0, 0.3), Vector3(-2.0, 6.0, 0), rust)
-	_box(banner, Vector3(3.6, 7.0, 0.1), Vector3(0, 7.8, 0), Rider.toon_material(Color(0.9, 0.88, 0.8), false))
-	var bl := _sign_label("CLEAN\nFUEL\nBRIGHTER\nFUTURES\n\nMAYBE", Color(0.12, 0.12, 0.14), 56, 1.0)
-	bl.shaded = true
-	bl.outline_size = 0
-	bl.pixel_size = 0.018
-	bl.position = Vector3(0, 7.8, 0.08)
-	banner.add_child(bl)
+	var ft: Texture2D = load("res://deco_flag_crown.png")
+	_card(banner, _card_mat("res://deco_flag_crown.png", false, true), Vector2(3.6, 3.6 * float(ft.get_height()) / float(ft.get_width())), Transform3D(Basis.IDENTITY, Vector3(0, 7.6, 0)))
 
 
 # ---------------------------------------------------------------- skyline + blimp
@@ -571,15 +533,6 @@ func _build_blimp() -> void:
 	fin.position = Vector3(0, 6.0, 24.0)
 	fin.material_override = Rider.toon_material(Color(0.25, 0.25, 0.28), false)
 	blimp.add_child(fin)
-	for side: float in [-1.0, 1.0]:
-		var l := _sign_label("HIGHER  FURTHER  DIRTIER", Color(0.2, 0.2, 0.22), 96, 1.0)
-		l.shaded = true
-		l.outline_size = 4
-		l.outline_modulate = Color(0.9, 0.9, 0.9)
-		l.pixel_size = 0.05
-		l.position = Vector3(side * 10.3, 0, 0)
-		l.rotation.y = side * PI / 2
-		blimp.add_child(l)
 
 
 func _process(delta: float) -> void:

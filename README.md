@@ -73,3 +73,7 @@ Generated art, green-keyed and split by Claude (`/home/claude/deco/prep.py` work
 `deco_ship.png` (flat ships far out on the water), and `deco_atlas.png` + `deco_atlas.gd` (46 small sprites:
 posters, crest, Scrap King sign, stencils, stickers, rust streaks, oil splats, skid marks) merged into two meshes.
 `.import` files set phone texture compression + mipmaps for these.
+
+## v0.28
+Removed Claude's placeholder slogan text (wall graffiti, crane/ship/bridge/blimp signs, start-area text banner);
+only Ash's art remains, plus the functional FINISH sign. The start-area banner pole now flies a crown flag.
