@@ -103,6 +103,10 @@ class Racer:
 var state: State = State.SPLASH
 var cadence: CadenceSource
 var track: Track
+var track_idx := 0
+var _env_nodes: Array[Node] = []
+const TRACK_NAMES := ["DOCKSIDE RUN", "MARKET DAY"]
+const SETTINGS := "user://settings.cfg"
 var hud: Hud
 var camera: Camera3D
 
@@ -146,10 +150,13 @@ func _ready() -> void:
 	DisplayServer.screen_set_keep_on(true)
 	_autotest = "--autotest" in OS.get_cmdline_user_args()
 
-	track = HarbourTrack.new()
-	add_child(track)
-	track.build()
-	track.setup_environment(self)
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		track_idx = int(cfg.get_value("game", "track", 0)) % TRACK_NAMES.size()
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--track="):
+			track_idx = int(a.substr(8)) % TRACK_NAMES.size()
+	_make_track()
 
 	camera = Camera3D.new()
 	camera.far = 1800.0
@@ -173,6 +180,7 @@ func _ready() -> void:
 	hud.quit_pressed.connect(_go_menu)
 	hud.pedal_changed.connect(func(down: bool): cadence.sim_hold = down)
 	hud.riders_pressed.connect(_open_viewer)
+	hud.track_pressed.connect(_next_track)
 	hud.viewer_back.connect(_close_viewer)
 	hud.viewer_step.connect(func(dir: int): _view_select(view_idx + dir))
 	hud.viewer_pedal_toggled.connect(func():
@@ -284,6 +292,7 @@ func _place_racers_on_grid() -> void:
 
 func _go_menu() -> void:
 	state = State.MENU
+	hud.set_menu_subtitle("HARBOUR CITY · %s" % track.track_name)
 	cadence.use_sim = false
 	cadence.sim_hold = false
 	hud.show_screen("menu")
@@ -426,7 +435,8 @@ func _update_race(delta: float) -> void:
 	var live_best := best_lap
 	hud.update_race(pos, lap, LAPS, race_time if not player.finished else player.finish_time, live_best,
 		cadence.cadence, player.speed * 3.6 * MECH_SPEED, flow, player.boost_t > 0.0, names, cols)
-	hud.set_speed_fx(clampf((player.speed - 6.0) / 6.0, 0.0, 1.0) + (0.4 if player.boost_t > 0.0 else 0.0))
+	# v0.47: speed lines only while boosting, and faint
+	hud.set_speed_fx(0.35 if player.boost_t > 0.0 else 0.0)
 	var dots: Array = []
 	for r in racers:
 		var p := track.pos_at(r.dist)
@@ -726,3 +736,36 @@ func _update_viewer(delta: float) -> void:
 	camera.global_position = target + dir * view_dist
 	camera.look_at(target, Vector3.UP)
 	camera.fov = 45.0
+
+
+# ---------------------------------------------------------------- track select (v0.47)
+
+func _make_track() -> void:
+	track = HarbourTrack.new() if track_idx == 0 else MarketTrack.new()
+	add_child(track)
+	track.build()
+	var before := get_children()
+	track.setup_environment(self)
+	_env_nodes.clear()
+	for n in get_children():
+		if not before.has(n):
+			_env_nodes.append(n)
+
+
+func _next_track() -> void:
+	if state != State.MENU:
+		return
+	track_idx = (track_idx + 1) % TRACK_NAMES.size()
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)
+	cfg.set_value("game", "track", track_idx)
+	cfg.save(SETTINGS)
+	for n in _env_nodes:
+		n.queue_free()
+	track.queue_free()
+	_make_track()
+	for r: Racer in racers:
+		r.model.wet = track.wet
+	hud.set_menu_subtitle("HARBOUR CITY · %s" % track.track_name)
+	_place_racers_on_grid()
+	_update_camera_menu(0.0)

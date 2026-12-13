@@ -11,6 +11,7 @@ signal menu_pressed
 signal quit_pressed
 signal pedal_changed(down: bool)
 signal riders_pressed
+signal track_pressed
 signal viewer_drag(delta: Vector2)
 signal viewer_zoom(factor: float)
 signal viewer_step(dir: int)
@@ -276,6 +277,10 @@ func _build_menu() -> void:
 	col1.add_child(_label("UNICYCLONE", 44, YELLOW, 12))
 	menu_sub = _label("HARBOUR CITY · DOCKSIDE RUN", 18, CYAN, 6)
 	col1.add_child(menu_sub)
+	var track_btn := _button("CHANGE TRACK", 18)
+	track_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	track_btn.pressed.connect(func(): track_pressed.emit())
+	col1.add_child(track_btn)
 	var riders_btn := _button("RIDERS", 20)
 	riders_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	riders_btn.pressed.connect(func(): riders_pressed.emit())

@@ -164,3 +164,13 @@ Train: Ash's loco + boxcars + tankers as cut-out side cards round a dark core (`
 
 ## v0.46
 Flags hang from the pole arm on the road side, facing riders (no longer skewered by the pole). Billboards slide along the road until clear of containers, warehouses and shops (`_board_clear`).
+
+## v0.47: Market Day + boost-only speed lines
+- New track `market_track.gd` (MarketTrack extends HarbourTrack): L-shaped city-block loop with rounded right-angle
+  corners; continuous terraces of Ash's 8 painted shop fronts (`mk_shop_*.jpg`) with upper-floor bays
+  (`mk_upper_*.png`, sky keyed out) on brick boxes, shops wrapped round every corner; Saturday market square with 4
+  stall cards (`mk_stall_*.png`) and crates; bunting (`mk_bunting_*.png`) across the straights; Red Lion pub sign;
+  Victorian rail bridge (`mk_bridge.png`, arch cut out, brick vault behind); SATURDAY MARKET start banner;
+  daylight sky (`mk_sky.jpg`).
+- Menu: CHANGE TRACK button cycles Dockside Run / Market Day, saved in user://settings.cfg (`--track=N` for tests).
+- Speed lines now only while boosting, faint, soft pulse instead of flashing.

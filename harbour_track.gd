@@ -62,6 +62,7 @@ const SHOPS := [
 # rects in DecoAtlas) and are merged into two meshes: one for walls, one for road stains.
 const DECO_TINT := Color(1.0, 0.86, 0.76)      # sit the flat art in the golden-hour light
 var _deco_wall: SurfaceTool
+var deco_tint := DECO_TINT        ## per-track light tint for flat art (MarketTrack uses daylight)
 var _deco_road: SurfaceTool
 
 
@@ -655,7 +656,7 @@ func _process(delta: float) -> void:
 func _card_mat(path: String, blend := false, double := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(path)
-	m.albedo_color = DECO_TINT
+	m.albedo_color = deco_tint
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if blend:
