@@ -50,6 +50,7 @@ const SHED_STYLES := {
 var _sheds := {"teal": [], "concrete": [], "brick": []}
 var _shed_cols := {"teal": [], "concrete": [], "brick": []}
 var _train_len := 60.0
+var _blocks: Array = []      # unit-cube transforms of containers, sheds and shops (v0.46: billboard clearance)
 # Ash's shop fronts (v0.38): [texture, width / height]
 # [texture, width / height, fraction of the art's height that is solid wall (the rest is roof/sky cut-out)]
 const SHOPS := [
@@ -217,6 +218,7 @@ func _build_yards() -> void:
 				if _rng.randf() < 0.35:
 					_rng.randf(); _rng.randf(); _rng.randf()
 				(_sheds[style] as Array).append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
+				_blocks.append((_sheds[style] as Array).back())
 				(_shed_cols[style] as Array).append(Color(_prop_rng.randf(), 0, 0))
 				_shed_decals(c, r * side, f, off - dep * 0.5, h, w, mid / length)
 				_shed_props(c, r * side, f, off - dep * 0.5, Vector3(p.x, c.y + 0.1, p.z), h, w, dep, h * float(SHED_STYLES[style]["R"]))
@@ -239,6 +241,7 @@ func _build_yards() -> void:
 						for lvl in stack:
 							var b := _scaled(Basis.looking_at(f, Vector3.UP).rotated(Vector3.UP, yaw), Vector3(2.44, 2.6, 6.06))
 							box_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + 1.3 + lvl * 2.6, p.z)))
+							_blocks.append(box_x.back())
 							box_c.append(CONTAINER_COLS[_rng.randi() % CONTAINER_COLS.size()])
 			else:
 				# Empty lot: barrels and junk
@@ -512,14 +515,17 @@ func _build_poles() -> void:
 			var b := Basis.looking_at(f, Vector3.UP)
 			px.append(Transform3D(_scaled(b, Vector3(0.3, 10.0, 0.3)), base + Vector3(0, 5.1, 0)))
 			pc.append(Color(0.35, 0.27, 0.2))
-			px.append(Transform3D(_scaled(b, Vector3(2.6, 0.2, 0.2)), base + Vector3(0, 9.2, 0)))
+			var to_road := -r * flip
+			px.append(Transform3D(_scaled(Basis.looking_at(f, Vector3.UP), Vector3(2.8, 0.2, 0.2)), base + to_road * 1.3 + Vector3(0, 9.2, 0)))
 			pc.append(Color(0.3, 0.24, 0.18))
 			# Tattered flag hanging from the arm, facing the road. The vampire-teeth crew
 			# owns the back half of the lap; the crown flies everywhere else.
 			var frac := d / length
 			var bat := (frac > 0.5 and frac < 0.8) or flag_i % 3 == 2
-			var fb := Basis(f, Vector3.UP, f.cross(Vector3.UP))
-			(bat_x if bat else crown_x).append(Transform3D(fb, base + Vector3(0, 6.6, 0)))
+			# flag plane hangs under the arm (x = towards the road), facing riders coming along the road
+			var fb := Basis(to_road, Vector3.UP, to_road.cross(Vector3.UP))
+			var fh := 2.5 * (1.725 if bat else 1.98)
+			(bat_x if bat else crown_x).append(Transform3D(fb, base + to_road * 1.5 + Vector3(0, 9.1 - fh * 0.5, 0)))
 			flag_i += 1
 		d += 26.0
 		flip = -flip
@@ -797,7 +803,20 @@ func _build_billboards() -> void:
 		var f := forward_at(d)
 		var r := right_at(d)
 		var p := c + r * side * (ROAD_W * 0.5 + WALK_W + 1.2)
-		if not _clear_of_track(p, ROAD_W * 0.5 + WALK_W + 0.4):
+		var found := false
+		for shift: float in [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0]:
+			var dd := fposmod(d + shift, length)
+			c = pos_at(dd)
+			f = forward_at(dd)
+			r = right_at(dd)
+			p = c + r * side * (ROAD_W * 0.5 + WALK_W + 1.2)
+			if absf(dd - _bridge_d) < 30.0 or not _clear_of_track(p, ROAD_W * 0.5 + WALK_W + 0.4):
+				continue
+			var n0 := (-r * side * 0.9 - f * 0.45).normalized()
+			if _board_clear(Transform3D(Basis.looking_at(-n0, Vector3.UP), p)):
+				found = true
+				break
+		if not found:
 			continue
 		var path: String = boards[placed % boards.size()]
 		var tex: Texture2D = load(path)
@@ -902,6 +921,7 @@ func _build_shop(c: Vector3, away: Vector3, f: Vector3) -> bool:
 	brick.set_shader_parameter("tile", 3.5)
 	brick.set_shader_parameter("doors", false)
 	_box(root, Vector3(sw, bh, depth), Vector3(0, bh * 0.5, 0), brick)
+	_blocks.append(Transform3D(root.transform.basis * Basis.from_scale(Vector3(sw, bh, depth)), root.transform * Vector3(0, bh * 0.5, 0)))
 	var roof := _steel(Color(0.55, 0.5, 0.48), 3.0)
 	_box(root, Vector3(sw + 0.4, 0.25, depth + 0.4), Vector3(0, bh + 0.12, 0), roof)
 	# local -Z faces the road (looking_at(-away)); the card faces +Z, so turn it round
@@ -1244,3 +1264,17 @@ func _shed_mesh(style: String) -> ArrayMesh:
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st2.commit_to_arrays())
 	am.surface_set_material(2, _ground("res://tex_corrugated.jpg", 4.0, Color(0.62, 0.55, 0.5)))
 	return am
+
+
+## True if a 10 m hoarding at xf (local x = along the board) stays clear of every container stack,
+## warehouse and shop footprint, with a little margin.
+func _board_clear(xf: Transform3D) -> bool:
+	for bx: float in [-5.6, -4.0, -2.0, 0.0, 2.0, 4.0, 5.6]:
+		for bz: float in [-0.8, 0.4]:
+			var q := xf * Vector3(bx, 0, bz)
+			for blk: Transform3D in _blocks:
+				var sc := blk.basis.get_scale()
+				var lq := blk.affine_inverse() * Vector3(q.x, blk.origin.y, q.z)
+				if absf(lq.x) * sc.x < sc.x * 0.5 + 0.7 and absf(lq.z) * sc.z < sc.z * 0.5 + 0.7:
+					return false
+	return true

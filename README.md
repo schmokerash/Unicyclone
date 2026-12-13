@@ -161,3 +161,6 @@ Warehouses are now one of three painted styles (teal corrugated / concrete / bri
 the bay repeats a whole number of times along the long walls; the numbered gable art fills the end pentagon.
 Wall height is set from depth (SHED_STYLES ratio) so the gables never distort. Water towers sit on the ridge.
 Train: Ash's loco + boxcars + tankers as cut-out side cards round a dark core (`train_*.png`), boxcar end art.
+
+## v0.46
+Flags hang from the pole arm on the road side, facing riders (no longer skewered by the pole). Billboards slide along the road until clear of containers, warehouses and shops (`_board_clear`).
