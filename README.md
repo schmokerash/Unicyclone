@@ -154,3 +154,10 @@ by the cranes, phone boxes by shops, gooseneck street lamps, rooftop water tower
 painted or re-textured in code. Props use their own RNG so the scenery layout is unchanged. Rendered as MultiMeshes
 split into 12 wedges (culling), shadows only on big props, small clutter fades beyond 150 m.
 Skipped: chain-link fence (170k tris/panel), plain concrete barrier (untextured, 80k), ICE3 train (modern, 185k).
+
+## v0.45: painted warehouses and train
+Warehouses are now one of three painted styles (teal corrugated / concrete / brick, `wh_<style>_bay.jpg` +
+`wh_<style>_end.jpg`) built from a unit mesh with a real pitched roof (`_shed_mesh`, `shed_paint.gdshader`):
+the bay repeats a whole number of times along the long walls; the numbered gable art fills the end pentagon.
+Wall height is set from depth (SHED_STYLES ratio) so the gables never distort. Water towers sit on the ridge.
+Train: Ash's loco + boxcars + tankers as cut-out side cards round a dark core (`train_*.png`), boxcar end art.

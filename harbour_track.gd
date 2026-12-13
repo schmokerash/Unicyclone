@@ -39,6 +39,17 @@ var _prop_cache := {}
 var _fires: Array[OmniLight3D] = []
 var _fire_t := 0.0
 var _shops := 0
+# Ash's painted warehouses (v0.45): bay art on the long walls, numbered gable on the ends.
+# ratio = wall height / depth that keeps the gable undistorted; R = roof rise / wall height;
+# vE / vA = gable art rows (0 top .. 1 bottom) of the eaves line and the ridge apex.
+const SHED_STYLES := {
+	"teal": {"bay": "res://wh_teal_bay.jpg", "aspect": 1.0, "end": "res://wh_teal_end.jpg", "ratio": 0.624, "R": 0.277, "vE": 0.2186, "vA": 0.003},
+	"concrete": {"bay": "res://wh_concrete_bay.jpg", "aspect": 0.812, "end": "res://wh_concrete_end.jpg", "ratio": 0.578, "R": 0.344, "vE": 0.2575, "vA": 0.003},
+	"brick": {"bay": "res://wh_brick_bay.jpg", "aspect": 1.0, "end": "res://wh_brick_end.jpg", "ratio": 0.5256, "R": 0.4817, "vE": 0.326, "vA": 0.003},
+}
+var _sheds := {"teal": [], "concrete": [], "brick": []}
+var _shed_cols := {"teal": [], "concrete": [], "brick": []}
+var _train_len := 60.0
 # Ash's shop fronts (v0.38): [texture, width / height]
 # [texture, width / height, fraction of the art's height that is solid wall (the rest is roof/sky cut-out)]
 const SHOPS := [
@@ -193,21 +204,22 @@ func _build_yards() -> void:
 				var w := chunk - 4.0
 				var dep := _rng.randf_range(14.0, 22.0)
 				var h := _rng.randf_range(8.0, 15.0)
+				var roll_s := _prop_rng.randf()
+				var style := "brick" if roll_s < 0.35 else ("teal" if roll_s < 0.7 else "concrete")
+				h = clampf(dep * float(SHED_STYLES[style]["ratio"]), 7.5, 15.0)
 				var off := ROAD_W * 0.5 + WALK_W + 2.0 + dep * 0.5 + _rng.randf_range(0.0, 3.0)
 				var p := c + r * side * off
 				var rad := ROAD_W * 0.5 + WALK_W + 0.5 + dep * 0.5
 				if not (_clear_of_track(p, rad) and _clear_of_track(p + f * w * 0.5, rad) and _clear_of_track(p - f * w * 0.5, rad)):
 					continue
 				var b := _scaled(Basis.looking_at(f, Vector3.UP), Vector3(dep, h, w))
-				var shed_col: Color = WAREHOUSE_COLS[_rng.randi() % WAREHOUSE_COLS.size()]
+				_rng.randi()                                   # (was the shed colour) keeps the layout sequence
 				if _rng.randf() < 0.35:
-					brick_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
-					brick_c.append(Color(_rng.randf(), _rng.randf(), _rng.randf()))   # only offsets the texture
-				else:
-					sheds_x.append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
-					sheds_c.append(shed_col)
+					_rng.randf(); _rng.randf(); _rng.randf()
+				(_sheds[style] as Array).append(Transform3D(b, Vector3(p.x, c.y + 0.1 + h * 0.5, p.z)))
+				(_shed_cols[style] as Array).append(Color(_prop_rng.randf(), 0, 0))
 				_shed_decals(c, r * side, f, off - dep * 0.5, h, w, mid / length)
-				_shed_props(c, r * side, f, off - dep * 0.5, Vector3(p.x, c.y + 0.1, p.z), h, w, dep)
+				_shed_props(c, r * side, f, off - dep * 0.5, Vector3(p.x, c.y + 0.1, p.z), h, w, dep, h * float(SHED_STYLES[style]["R"]))
 			elif roll < 0.85:
 				# Container yard: 2 rows of stacks
 				if _prop_rng.randf() < 0.4:
@@ -245,11 +257,16 @@ func _build_yards() -> void:
 						_put("drum%d" % _prop_rng.randi_range(0, 3), Transform3D(bb, gp))
 				_lot_props(c, r * side, f, chunk)
 		d += chunk
+	for st: String in SHED_STYLES:
+		if not (_sheds[st] as Array).is_empty():
+			var mm := _multimesh(_shed_mesh(st), null, _sheds[st], _shed_cols[st])
+			mm.material_override = null
 	var shed_mat := _shader_mat("res://warehouse.gdshader")
 	shed_mat.set_shader_parameter("wall_tex", load("res://tex_corrugated.jpg"))
 	shed_mat.set_shader_parameter("door_tex", load("res://tex_shutter.jpg"))
 	shed_mat.set_shader_parameter("roof_tex", load("res://tex_corrugated.jpg"))
-	_multimesh(BoxMesh.new(), shed_mat, sheds_x, sheds_c)
+	if not sheds_x.is_empty():
+		_multimesh(BoxMesh.new(), shed_mat, sheds_x, sheds_c)
 	var brick_mat := _shader_mat("res://warehouse.gdshader")
 	brick_mat.set_shader_parameter("wall_tex", load("res://tex_brick.jpg"))
 	brick_mat.set_shader_parameter("door_tex", load("res://tex_shutter.jpg"))
@@ -403,16 +420,37 @@ func _build_bridge() -> void:
 		var h := deck_y - (water_y - c.y) + 1.0
 		_box(root, Vector3(2.4, h, 2.4), Vector3(0, deck_y - h * 0.5, -off), steel)
 
-	# Train
+	# Train (v0.45): Ash's painted loco, boxcars and tankers. Each wagon is two cut-out side
+	# cards round a dark core box; boxcars get painted end cards too.
 	train = Node3D.new()
 	root.add_child(train)
-	var body_cols := [Color(0.25, 0.4, 0.3), Color(0.55, 0.22, 0.16), Color(0.25, 0.4, 0.3), Color(0.55, 0.22, 0.16)]
-	var glass := Rider.toon_material(Color(0.2, 0.26, 0.32), false)
-	for k in 4:
-		var z := float(k) * 15.0
-		_box(train, Vector3(3.2, 3.4, 14.0), Vector3(0, deck_y + 2.4, z), Rider.toon_material(body_cols[k], false))
-		_box(train, Vector3(3.3, 1.0, 12.0), Vector3(0, deck_y + 2.9, z), glass)
-		_box(train, Vector3(2.6, 0.5, 13.0), Vector3(0, deck_y + 4.3, z), dark)
+	var deck_top := deck_y + 0.6
+	var cars := [["res://train_loco.png", 19.0], ["res://train_boxcar.png", 17.0], ["res://train_tanker.png", 17.0],
+		["res://train_boxcar.png", 17.0], ["res://train_tanker.png", 17.0]]
+	var core := Rider.toon_material(Color(0.1, 0.09, 0.09), false)
+	var end_tex: Texture2D = load("res://train_end.png")
+	var end_mat := _card_mat("res://train_end.png")
+	var tz := 0.0
+	for car_spec: Array in cars:
+		var path: String = car_spec[0]
+		var tex: Texture2D = load(path)
+		var cl: float = car_spec[1]
+		var ch := cl * float(tex.get_height()) / float(tex.get_width())
+		var car := Node3D.new()
+		car.position = Vector3(0, deck_top, tz - cl * 0.5)
+		train.add_child(car)
+		var mat := _card_mat(path)
+		for sx: float in [-1.0, 1.0]:
+			_card(car, mat, Vector2(cl, ch), Transform3D(Basis(Vector3.UP, sx * PI / 2.0), Vector3(sx * 1.5, ch * 0.5, 0)))
+		var lo := 0.26 * ch
+		var hi := (0.78 if path.ends_with("tanker.png") else 0.9) * ch
+		_box(car, Vector3(2.9, hi - lo, cl * 0.92), Vector3(0, (lo + hi) * 0.5, 0), core)
+		if path.ends_with("boxcar.png"):
+			var eh := 3.0 * float(end_tex.get_height()) / float(end_tex.get_width())
+			for sz: float in [-1.0, 1.0]:
+				_card(car, end_mat, Vector2(3.0, eh), Transform3D(Basis(Vector3.UP, 0.0 if sz > 0.0 else PI), Vector3(0, eh * 0.5, sz * (cl * 0.5 - 0.25))))
+		tz -= cl + 1.2
+	_train_len = -tz
 	train.position.z = 200.0
 
 
@@ -600,7 +638,7 @@ func _process(delta: float) -> void:
 		# Cross every ~26 s: 14 s crossing, then a pause off-screen.
 		_train_t = fmod(_train_t + delta, 26.0)
 		if _train_t < 14.0:
-			train.position.z = lerpf(-124.0, 80.0, _train_t / 14.0)
+			train.position.z = lerpf(-124.0 + _train_len, 124.0, _train_t / 14.0)
 			train.visible = true
 		else:
 			train.visible = false
@@ -1042,14 +1080,16 @@ func _lot_props(c: Vector3, away: Vector3, f: Vector3, chunk: float) -> void:
 
 
 ## Against a warehouse wall: a dumpster now and then; water towers on some roofs.
-func _shed_props(c: Vector3, away: Vector3, f: Vector3, face_off: float, base: Vector3, h: float, w: float, dep: float) -> void:
+func _shed_props(c: Vector3, away: Vector3, f: Vector3, face_off: float, base: Vector3, h: float, w: float, dep: float, rise := 0.0) -> void:
 	if _prop_rng.randf() < 0.35:
 		var end := 1.0 if _prop_rng.randf() < 0.5 else -1.0
 		var q := c + away * (face_off - 0.8) + f * end * w * _prop_rng.randf_range(0.3, 0.42)
 		_put("dumpster", Transform3D(Basis.looking_at(away, Vector3.UP), Vector3(q.x, c.y + 0.1, q.z)))
 	if h > 9.0 and _prop_rng.randf() < 0.22:
-		var q := base + away * _prop_rng.randf_range(-dep * 0.2, dep * 0.2) + f * _prop_rng.randf_range(-w * 0.3, w * 0.3)
-		_put("watertower", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q + Vector3(0, h, 0)))
+		var k := _prop_rng.randf_range(-dep * 0.12, dep * 0.12)
+		var q := base + away * k + f * _prop_rng.randf_range(-w * 0.3, w * 0.3)
+		var roof_y := h + rise * (1.0 - 2.0 * absf(k) / dep) - 0.4
+		_put("watertower", Transform3D(Basis(Vector3.UP, _prop_rng.randf() * TAU), q + Vector3(0, roof_y, 0)))
 
 
 ## A rusty drum with a fire in it: flames, embers and a flickering orange light.
@@ -1132,3 +1172,75 @@ func _build_lamps() -> void:
 				_put("lamp", Transform3D(Basis.looking_at(r * flip, Vector3.UP), Vector3(base.x, c.y + 0.16, base.z)))
 		d += 38.0
 		flip = -flip
+
+
+## Unit warehouse for one painted style: box walls (y -0.5..0.5) plus a pitched roof of height R.
+## Surfaces: 0 long walls (bay art, repeated), 1 gable ends (end art), 2 roof slopes.
+func _shed_mesh(style: String) -> ArrayMesh:
+	var sp: Dictionary = SHED_STYLES[style]
+	var R: float = sp["R"]
+	var vE: float = sp["vE"]
+	var vA: float = sp["vA"]
+	var vB := 0.998
+	var am := ArrayMesh.new()
+	var tri := func(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, n: Vector3) -> void:
+		# Godot front faces are clockwise from outside: flip if this one is counter-clockwise
+		if (b - a).cross(c - a).dot(n) > 0.0:
+			var t := b; b = c; c = t
+			var tu := ub; ub = uc; uc = tu
+		for pr: Array in [[a, ua], [b, ub], [c, uc]]:
+			st.set_normal(n)
+			st.set_uv(pr[1])
+			st.add_vertex(pr[0])
+	# 0: long walls (+X faces the road or the back; viewer right is -Z on +X, +Z on -X)
+	var st0 := SurfaceTool.new()
+	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sx: float in [-1.0, 1.0]:
+		var n := Vector3(sx, 0, 0)
+		var u0 := 0.0
+		var u1 := 1.0
+		var a := Vector3(sx * 0.5, 0.5, 0.5 * sx)        # top, left as seen from outside
+		var b := Vector3(sx * 0.5, 0.5, -0.5 * sx)       # top right
+		var c := Vector3(sx * 0.5, -0.5, -0.5 * sx)      # bottom right
+		var d := Vector3(sx * 0.5, -0.5, 0.5 * sx)       # bottom left
+		tri.call(st0, a, b, c, Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1), n)
+		tri.call(st0, a, c, d, Vector2(u0, 0), Vector2(u1, 1), Vector2(u0, 1), n)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st0.commit_to_arrays())
+	var m0 := _shader_mat("res://shed_paint.gdshader")
+	m0.set_shader_parameter("tex", load(sp["bay"]))
+	m0.set_shader_parameter("bay_aspect", sp["aspect"])
+	am.surface_set_material(0, m0)
+	# 1: gable ends (pentagon). On +Z viewer right is +X; on -Z it is -X.
+	var st1 := SurfaceTool.new()
+	st1.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sz: float in [-1.0, 1.0]:
+		var n := Vector3(0, 0, sz)
+		var bl := Vector3(-0.5 * sz, -0.5, sz * 0.5)
+		var br := Vector3(0.5 * sz, -0.5, sz * 0.5)
+		var er := Vector3(0.5 * sz, 0.5, sz * 0.5)
+		var el := Vector3(-0.5 * sz, 0.5, sz * 0.5)
+		var ap := Vector3(0, 0.5 + R, sz * 0.5)
+		tri.call(st1, el, er, br, Vector2(0, vE), Vector2(1, vE), Vector2(1, vB), n)
+		tri.call(st1, el, br, bl, Vector2(0, vE), Vector2(1, vB), Vector2(0, vB), n)
+		tri.call(st1, el, ap, er, Vector2(0, vE), Vector2(0.5, vA), Vector2(1, vE), n)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st1.commit_to_arrays())
+	var m1 := _shader_mat("res://shed_paint.gdshader")
+	m1.set_shader_parameter("tex", load(sp["end"]))
+	m1.set_shader_parameter("tiled", false)
+	am.surface_set_material(1, m1)
+	# 2: roof slopes with a little overhang
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ox := 0.53
+	var ey := 0.5 + R - 2.0 * R * ox
+	for sx: float in [-1.0, 1.0]:
+		var e0 := Vector3(sx * ox, ey, -0.52)
+		var e1 := Vector3(sx * ox, ey, 0.52)
+		var r0 := Vector3(0, 0.5 + R + 0.005, -0.52)
+		var r1 := Vector3(0, 0.5 + R + 0.005, 0.52)
+		var n := Vector3(sx * 2.0 * R, 1.0, 0).normalized()
+		tri.call(st2, r0, r1, e1, Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), n)
+		tri.call(st2, r0, e1, e0, Vector2(0, 0), Vector2(1, 1), Vector2(0, 1), n)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st2.commit_to_arrays())
+	am.surface_set_material(2, _ground("res://tex_corrugated.jpg", 4.0, Color(0.62, 0.55, 0.5)))
+	return am
